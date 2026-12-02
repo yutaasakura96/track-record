@@ -292,7 +292,8 @@ describe("save_render", () => {
     const { proposalId } = saved.json<{ proposalId: string }>();
 
     // The review, Home's row and the history all say who wrote it.
-    expect(await client.json(`/api/proposals/${proposalId}`)).toMatchObject({ origin: "mcp" });
+    // A first version Claude wrote has no app-run reason ("Generated for the first time").
+    expect(await client.json(`/api/proposals/${proposalId}`)).toMatchObject({ origin: "mcp", reason: null });
     const { items } = await client.json<{ items: { kind: string; pendingProposalOrigin: string | null }[] }>("/api/renders");
     expect(items.find((r) => r.kind === "english_resume")?.pendingProposalOrigin).toBe("mcp");
 
@@ -306,7 +307,10 @@ describe("save_render", () => {
     ];
     const generated = (await (await client.post("/api/renders/english_resume/generate")).json()) as { proposalId: string };
     await settle();
-    expect(await client.json(`/api/proposals/${generated.proposalId}`)).toMatchObject({ origin: "generated" });
+    expect(await client.json(`/api/proposals/${generated.proposalId}`)).toMatchObject({
+      origin: "generated",
+      reason: "Generated for the first time",
+    });
     const after = await client.json<{ items: { kind: string; pendingProposalOrigin: string | null }[] }>("/api/renders");
     expect(after.items.find((r) => r.kind === "english_resume")?.pendingProposalOrigin).toBe("generated");
   });

@@ -8481,6 +8481,9 @@ part of this.
 - **Decision:** `mcp`, not `claude`, as the stored value: it names the path, which is what the row
   can know. The screen names Claude because that is the only client the connector and the local
   server are built for.
+- **Decision:** the stored `reason` is worded for the writer. `Regenerated on request` and
+  `Generated for the first time` describe the app's run, so an `mcp` proposal stores none there and
+  lets the chip speak; a changed record still reads `Written after N new facts entered your record`.
 - **Decision:** no backfill. The proposals saved over MCP between #178 and this change read
   `generated`. A guess (`ready` at insert, no token counts) would also catch a 履歴書 proposal, and a
   wrong label is worse than none.

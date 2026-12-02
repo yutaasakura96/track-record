@@ -538,7 +538,7 @@ unique index on `application_id`. Since migration 0036 (2026-10-26) that index i
 | `origin` | proposal_origin | no | Migration 0039. `generated` (default): the app's own model call wrote it. `mcp`: Claude saved it through the MCP server's `save_render`, local or the claude.ai connector. Shown on the review and wherever a proposal is listed; **nothing decides on it** — the checks, accept and dismiss are the same. Every row before 0039 reads `generated`, including the few saved over MCP between #178 and it: they cannot be told apart and are not guessed at (`06`, 2026-12-03). An accepted version does not carry it |
 | `generation_error` | text | yes | A stated reason, populated when `failed`. A failure never mutates a stored version |
 | `based_on_version_id` | text | yes | What it was diffed against |
-| `reason` | text | yes | `Regenerated after 3 new facts entered your record`, `… after 1 fact could no longer be used`, or both joined by `and` |
+| `reason` | text | yes | `Regenerated after 3 new facts entered your record`, `… after 1 fact could no longer be used`, or both joined by `and`. On an `mcp` proposal `Written after …`, and null where the app's would say `Generated for the first time` or `Regenerated on request` (`06`, 2026-12-03) |
 | `usable_fact_ids` | text[] | yes | The same set, taken from the read generation was given, which is before the author accepts. Copied to the version on accept. Null before migration 0014 |
 | `generated_at` / `decided_at` | timestamptz | | |
 

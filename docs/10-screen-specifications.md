@@ -408,7 +408,10 @@ it is said wherever the proposal is:
   check`.
 - **Screen 5**, a dismissed one's meta: `DISMISSED · SAVED FROM CLAUDE · not a version`.
 
-The regeneration reason beside it is unchanged; it describes the record, not the writer.
+The reason on the header's right is worded for the writer. Claude did not regenerate anything, so
+`Generated for the first time` and `Regenerated on request` are not said (the chip is the whole
+account), and a change in the record reads `Written after N new facts entered your record` (or
+`… after N facts could no longer be used`, or both).
 
 ### Drafted for you · 2026-10-26
 

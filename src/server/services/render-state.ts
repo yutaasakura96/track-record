@@ -410,6 +410,7 @@ export async function openProposal(
         render.newFactsSince,
         render.withdrawnFactsSince,
         render.currentVersionNo !== null,
+        init.origin,
       ),
       usableFactIds: init.usableFactIds,
     });
