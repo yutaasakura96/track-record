@@ -11,7 +11,11 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { env } from "cloudflare:test";
+import { eq, inArray } from "drizzle-orm";
 import worker from "~/server/index";
+import { REGISTRATIONS_PER_HOUR, UNUSED_CLIENT_TTL_MS } from "~/server/auth";
+import { createDb } from "~/server/db/client";
+import { oauthClients } from "~/server/db/schema";
 import type { Bindings } from "~/server/env";
 import { harness, stubModel, type Client } from "./helpers/harness";
 import { installIssuer, type FixtureIssuer } from "./helpers/oidc";
@@ -43,19 +47,37 @@ async function pkce() {
   return { verifier, challenge };
 }
 
-/** What claude.ai sends to `/register`: a public client with its callback. */
-async function register(client: Client) {
-  const response = await client.request("/api/auth/oauth2/register", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      client_name: "Claude",
-      redirect_uris: [REDIRECT],
-      token_endpoint_auth_method: "none",
-      grant_types: ["authorization_code", "refresh_token"],
-      response_types: ["code"],
-    }),
+let addresses = 0;
+/**
+ * A client IP of its own, from the documentation range (RFC 5737), so each
+ * test's registrations count against their own limit. Cloudflare sets
+ * `cf-connecting-ip` in front of the Worker; here the test does.
+ */
+const freshAddress = () => {
+  addresses += 1;
+  return `198.51.${100 + Math.floor(addresses / 250)}.${(addresses % 250) + 1}`;
+};
+
+/** The body claude.ai sends to `/register`: a public client with its callback. */
+const registration = (redirect_uris: string[] = [REDIRECT]) =>
+  JSON.stringify({
+    client_name: "Claude",
+    redirect_uris,
+    token_endpoint_auth_method: "none",
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
   });
+
+const postRegistration = (client: Client, address: string, body = registration()) =>
+  client.request("/api/auth/oauth2/register", {
+    method: "POST",
+    headers: { "content-type": "application/json", "cf-connecting-ip": address },
+    body,
+  });
+
+/** What claude.ai does first: registers itself, and gets a client id. */
+async function register(client: Client, address = freshAddress()) {
+  const response = await postRegistration(client, address);
   expect(response.status, await response.clone().text()).toBeLessThan(300);
   return ((await response.json()) as { client_id: string }).client_id;
 }
@@ -188,15 +210,66 @@ describe("discovery", () => {
 describe("registration", () => {
   it("refuses a client naming any callback but Claude's", async () => {
     const app = harness(stubModel(), { realSessions: true });
+    const address = freshAddress();
     for (const redirect_uris of [["https://claude.ai.attacker.example/api/mcp/auth_callback"], [REDIRECT, "https://attacker.example/cb"], []]) {
-      const response = await app.anonymous().request("/api/auth/oauth2/register", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ client_name: "Claude", redirect_uris, token_endpoint_auth_method: "none" }),
-      });
+      const response = await postRegistration(app.anonymous(), address, registration(redirect_uris));
       expect(response.status, JSON.stringify(redirect_uris)).toBe(400);
       expect(await response.text()).toContain("invalid_redirect_uri");
     }
+  });
+
+  it(`takes ${REGISTRATIONS_PER_HOUR} registrations an hour from one address, and refuses the next`, async () => {
+    const app = harness(stubModel(), { realSessions: true });
+    const address = freshAddress();
+    for (let i = 0; i < REGISTRATIONS_PER_HOUR; i++) await register(app.anonymous(), address);
+
+    const refused = await postRegistration(app.anonymous(), address);
+    expect(refused.status).toBe(429);
+    const retryAfter = Number(refused.headers.get("x-retry-after"));
+    expect(retryAfter).toBeGreaterThan(60 * 59);
+    expect(retryAfter).toBeLessThanOrEqual(60 * 60);
+
+    // Another address is counted on its own.
+    await register(app.anonymous(), freshAddress());
+  });
+
+  it("counts registration alone: sign-in, which Better Auth limits to three in ten seconds by default, is not counted", async () => {
+    const app = harness(stubModel(), { realSessions: true });
+    const address = freshAddress();
+    for (let i = 0; i < 2 * REGISTRATIONS_PER_HOUR; i++) {
+      const response = await app.browser().request("/api/auth/sign-in/social", {
+        method: "POST",
+        headers: { "content-type": "application/json", "cf-connecting-ip": address },
+        body: JSON.stringify({ provider: "google", callbackURL: "/" }),
+      });
+      expect(response.status, await response.clone().text()).toBe(200);
+    }
+  });
+
+  it("clears out a day-old client nobody allowed, and keeps a connected one and a new one", async () => {
+    const db = createDb(bindings.DATABASE_URL);
+    const { clientId: connected } = await connect();
+    const app = harness(stubModel(), { realSessions: true });
+    const unused = await register(app.anonymous());
+    const recent = await register(app.anonymous());
+
+    const dayOld = new Date(Date.now() - UNUSED_CLIENT_TTL_MS - 60_000);
+    await db.update(oauthClients).set({ createdAt: dayOld }).where(inArray(oauthClients.clientId, [connected, unused]));
+
+    // The next registration clears out what is unused.
+    const next = await register(app.anonymous());
+    const left = await db.select({ clientId: oauthClients.clientId }).from(oauthClients).where(inArray(oauthClients.clientId, [connected, unused, recent, next]));
+    expect(left.map((row) => row.clientId).sort()).toEqual([connected, recent, next].sort());
+  });
+
+  it("clears out a client a day after its connection was ended", async () => {
+    const db = createDb(bindings.DATABASE_URL);
+    const { app, browser, clientId } = await connect();
+    expect((await browser.delete(`/api/connections/${encodeURIComponent(clientId)}`)).status).toBe(204);
+
+    await db.update(oauthClients).set({ createdAt: new Date(Date.now() - UNUSED_CLIENT_TTL_MS - 60_000) }).where(eq(oauthClients.clientId, clientId));
+    await register(app.anonymous());
+    expect(await db.select().from(oauthClients).where(eq(oauthClients.clientId, clientId))).toEqual([]);
   });
 });
 

@@ -274,6 +274,13 @@
       "when": 1794902952992,
       "tag": "0038_mcp_connector_oauth",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1796223755887,
+      "tag": "0039_oauth_registration_limit",
+      "breakpoints": true
     }
   ]
 }

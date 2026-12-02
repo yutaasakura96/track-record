@@ -229,6 +229,10 @@ The same server, reachable from claude.ai, Claude Desktop and the phone with no 
   the SPA's `/consent` screen is where the author allows a client, and it names the host Allow sends the
   code to. Registration is open but takes only Claude's callbacks (`CONNECTOR_REDIRECTS`): a client named
   "Claude" with anyone else's redirect would otherwise be one click on Allow from a token for the record.
+- **Registration limits.** Five registrations an hour from one client IP, then `429` with `X-Retry-After`
+  (Better Auth's limiter on `/oauth2/register` alone, counted in `rate_limits`). claude.ai registers a new
+  client on every connect, so each registration also deletes clients more than a day old holding no consent
+  and no refresh token (`pruneUnusedClients`, decision log 2026-12-03).
 - **Discovery.** The Worker answers `/.well-known/oauth-protected-resource[/api/mcp]` and
   `/.well-known/oauth-authorization-server/api/auth` (`DISCOVERY_PATHS` in `src/server/index.ts`); a request
   without a token gets a `401` whose `WWW-Authenticate` points at the first.
@@ -241,7 +245,9 @@ The same server, reachable from claude.ai, Claude Desktop and the phone with no 
 - **Tests.** `tests/mcp-connector.test.ts` walks claude.ai's path with the suite's stand-in for Google:
   discovery, registration, authorize while signed out, sign-in, consent, token, then `initialize`,
   `tools/list` and a tool call. Missing, altered and out-of-scope tokens are refused, as are a registration
-  naming another callback and a bearer token presented as DPoP.
+  naming another callback and a bearer token presented as DPoP. A sixth registration from one address in an
+  hour is refused while sign-in is not counted, and a day-old unused or disconnected client is deleted by the
+  next registration while a connected one and a new one are kept.
 
 ### Connecting
 

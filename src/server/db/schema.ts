@@ -342,6 +342,20 @@ export const oauthClientAssertions = pgTable("oauth_client_assertions", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
+/**
+ * Better Auth's rate-limit counters, one row per client IP and path. Only
+ * client registration is limited (`createAuth`, decision log 2026-12-03); a
+ * Worker isolate's memory is not shared, so the count lives here. `last_request`
+ * is epoch milliseconds, as Better Auth writes it. Rows past the window are
+ * Better Auth's own to delete.
+ */
+export const rateLimits = pgTable("rate_limits", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
+});
+
 /* ----------------------------------------------------------- the record */
 
 /** 履歴書 identity fields. PII here is readable ONLY by the 履歴書 render spec. */
