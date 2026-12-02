@@ -31,6 +31,7 @@ function proposal(overrides: Partial<Proposal> = {}): Proposal {
     proposedVersionNo: 4,
     generatedAt: "2026-09-01T00:00:00.000Z",
     reason: null,
+    origin: "generated",
     warnings: [],
     drafts: [],
     unchanged: false,
@@ -129,6 +130,20 @@ describe("a pending proposal", () => {
     await waitFor(() => expect(pathname()).toBe("/"));
     expect(useDocumentLanguageStore.getState().language).toBe("ja");
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says it was saved from Claude when Claude wrote it", async () => {
+    open(proposal({ origin: "mcp" }));
+    await screen.findByRole("button", { name: "Accept proposed version" });
+    // In the header, beside the proposed version it names.
+    const chip = screen.getByText("Saved from Claude");
+    expect(chip.closest("header")?.textContent).toContain("proposed v4");
+  });
+
+  it("carries no origin note on a proposal the app generated", async () => {
+    open(proposal());
+    await screen.findByRole("button", { name: "Accept proposed version" });
+    expect(screen.queryByText("Saved from Claude")).toBeNull();
   });
 
   it("leads back from its breadcrumb: Home for a main document, the application for a tailored one", async () => {

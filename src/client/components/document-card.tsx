@@ -9,7 +9,7 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMasterPreview, useProfilePhotoSrc, useRenderPage, type RenderRow } from "../api";
-import { relative } from "../format";
+import { relative, SAVED_FROM_CLAUDE, savedFromClaude } from "../format";
 import { DocumentPage } from "./document-page";
 import { Action, EditLink, QUIET, SECONDARY } from "./document-row";
 import { DownloadButton } from "./download-button";
@@ -63,7 +63,14 @@ function RenderThumbnail({ row }: { row: RenderRow }) {
 /** Where a generated document stands, in words a first-time author can read. */
 export function documentStatus(row: RenderRow): { tone: "measured" | "accent" | "muted"; text: string } {
   if (!row.buildable) return { tone: "muted", text: "Not available yet" };
-  if (row.status === "proposal_pending") return { tone: "accent", text: "A new version is waiting for you to check" };
+  if (row.status === "proposal_pending") {
+    return {
+      tone: "accent",
+      text: savedFromClaude(row.pendingProposalOrigin)
+        ? `${SAVED_FROM_CLAUDE}, waiting for you to check`
+        : "A new version is waiting for you to check",
+    };
+  }
   if (row.status === "proposal_generating") return { tone: "accent", text: "A new version is being written" };
   if (row.status === "never_generated") return { tone: "muted", text: "Not written yet" };
   if (row.status === "stale") {

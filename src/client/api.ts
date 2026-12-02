@@ -385,6 +385,8 @@ export interface RenderRow {
   /** Facts the current version was generated from that a document may no longer use. */
   withdrawnFactsSince: number | null;
   pendingProposalId: string | null;
+  /** Who wrote the waiting proposal: the app, or Claude through the MCP server. `null` when none waits. */
+  pendingProposalOrigin: ProposalOrigin | null;
   /** When a proposal being generated last finished a step; `null` otherwise. */
   progressAt: string | null;
 }
@@ -429,6 +431,9 @@ export interface Overview {
   isEmpty: boolean;
 }
 
+/** `generated` by the app's own model call; `mcp` saved by Claude through `save_render`. */
+export type ProposalOrigin = "generated" | "mcp";
+
 export interface Proposal {
   id: string;
   renderKind: RenderKind;
@@ -445,6 +450,8 @@ export interface Proposal {
   basedOnVersionNo: number | null;
   proposedVersionNo: number;
   generatedAt: string;
+  /** Who wrote it (`docs/10` Screen 2). Said on screen, never decided on. */
+  origin: ProposalOrigin;
   reason: string | null;
   warnings: string[];
   /**
@@ -547,6 +554,7 @@ export interface ProposalRow {
   generatedAt: string;
   decidedAt: string | null;
   reason: string | null;
+  origin: ProposalOrigin;
   /** It said the same as the version it was written against: there is no diff to open. */
   noChange: boolean;
 }
@@ -1133,6 +1141,8 @@ export interface ApplicationDocument {
   newFactsSince: number | null;
   withdrawnFactsSince: number | null;
   pendingProposalId: string | null;
+  /** Who wrote the waiting proposal: the app, or Claude through the MCP server. `null` when none waits. */
+  pendingProposalOrigin: ProposalOrigin | null;
   /** When a proposal being generated last finished a step; `null` otherwise. */
   progressAt: string | null;
 }

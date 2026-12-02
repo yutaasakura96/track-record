@@ -48,6 +48,7 @@ import { isSendableKind, nameVersions, type TailoredKind } from "~/shared/applic
 import { APPLICATION_NOTE_MAX } from "~/shared/application";
 import { PHOTO_NOTICE } from "~/shared/photo";
 import { TAILORED_MOTIVATION_NOTICE } from "~/shared/rirekisho-notice";
+import { SAVED_FROM_CLAUDE, savedFromClaude } from "../format";
 
 const CARD = "min-w-0 bg-card border border-border rounded-tile px-14 py-12 grid gap-8 content-start";
 const ROW =
@@ -322,6 +323,9 @@ function DocumentLine({
         <div className="text-row font-medium text-text-strong">{document.title}</div>
         <div className="text-small text-text-muted">
           {version} · {document.tailored ? "written for this job" : "the same document as on Home"}
+          {document.status === "proposal_pending" && savedFromClaude(document.pendingProposalOrigin)
+            ? ` · ${SAVED_FROM_CLAUDE.toLowerCase()}, waiting for you to check`
+            : ""}
         </div>
         {/* The gaps its 学歴・職歴 table has now, as View says them (issue #117, G1). */}
         {document.kind === "rirekisho" ? (

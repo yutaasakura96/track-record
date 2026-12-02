@@ -85,6 +85,8 @@ export async function proposalResponse(
     basedOnVersionNo,
     proposedVersionNo: (basedOnVersionNo ?? 0) + 1,
     generatedAt: proposal.generatedAt.toISOString(),
+    /** Who wrote it: the app's model call, or Claude through `save_render`. Said, never decided on. */
+    origin: proposal.origin,
     reason: proposal.reason,
     // Advisory and never blocking, and stated HERE as well as on the 202,
     // because this is the response the review screen reads. A Japanese

@@ -15,6 +15,7 @@ import { createTrackRecordServer } from "~/mcp/server";
 import { buildGenerationPrompt } from "~/model/generate";
 import { factFlags, facts, renderProposals } from "~/server/db/schema";
 import type { Db } from "~/server/db/client";
+import type { RenderContent } from "~/shared/render-content";
 
 const SOURCE = [
   "Nightly batch runtime fell from 6 hours to 90 minutes.",
@@ -282,6 +283,32 @@ describe("save_render", () => {
 
     const { items } = await client.json<{ items: { kind: string; status: string }[] }>("/api/renders");
     expect(items.find((r) => r.kind === "english_resume")?.status).toBe("up_to_date");
+  });
+
+  it("marks the proposal as saved from Claude, where the app's own generation is not", async () => {
+    const seeded = await seedRecord();
+    const content = resume([{ text: "Cut nightly batch runtime from 6 hours to 90 minutes.", factIds: [seeded.measuredPublic.id] }]);
+    const saved = await call("save_render", { document: "english_resume", content });
+    const { proposalId } = saved.json<{ proposalId: string }>();
+
+    // The review, Home's row and the history all say who wrote it.
+    expect(await client.json(`/api/proposals/${proposalId}`)).toMatchObject({ origin: "mcp" });
+    const { items } = await client.json<{ items: { kind: string; pendingProposalOrigin: string | null }[] }>("/api/renders");
+    expect(items.find((r) => r.kind === "english_resume")?.pendingProposalOrigin).toBe("mcp");
+
+    expect((await client.post(`/api/proposals/${proposalId}/dismiss`)).status).toBe(200);
+    const history = await client.json<{ items: { id: string; origin: string }[] }>("/api/proposals?kind=english_resume");
+    expect(history.items.find((p) => p.id === proposalId)?.origin).toBe("mcp");
+
+    // The app's own generation, for the same document, reads as its own.
+    model.generations = [
+      { sections: content.sections.map((section) => ({ ...section, blocks: section.blocks.map((b, i) => ({ id: `blk_${i + 1}`, ...b })) })) } as RenderContent,
+    ];
+    const generated = (await (await client.post("/api/renders/english_resume/generate")).json()) as { proposalId: string };
+    await settle();
+    expect(await client.json(`/api/proposals/${generated.proposalId}`)).toMatchObject({ origin: "generated" });
+    const after = await client.json<{ items: { kind: string; pendingProposalOrigin: string | null }[] }>("/api/renders");
+    expect(after.items.find((r) => r.kind === "english_resume")?.pendingProposalOrigin).toBe("generated");
   });
 
   it.each(["measuredPrivate", "generatedPublic"] as const)(

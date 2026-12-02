@@ -136,7 +136,9 @@ export function nextSteps(data: Overview, now: Date = new Date()): Step[] {
       key: "proposal",
       title: ready ? `Check the new ${pending.title}` : `Wait for the new ${pending.title}`,
       why: ready
-        ? "A new version is ready. Nothing changes until you accept it."
+        ? pending.pendingProposalOrigin === "mcp"
+          ? "Claude saved a new version. Nothing changes until you accept it."
+          : "A new version is ready. Nothing changes until you accept it."
         : "It is still being written. Open it to watch it arrive.",
       action: {
         kind: "proposal",

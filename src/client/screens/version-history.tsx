@@ -37,7 +37,7 @@ import { Button, Chip, Dot, Mono, Panel } from "../components/ui";
 import { ScreenIntro } from "../components/screen-intro";
 import { DiffPanes } from "../components/diff-view";
 import { Sidebar } from "../components/sidebar";
-import { absolute } from "../format";
+import { absolute, SAVED_FROM_CLAUDE, savedFromClaude } from "../format";
 import { DownloadButton, WithheldFacts } from "../components/download-button";
 import { ReadFailure } from "../components/read-failure";
 
@@ -292,7 +292,8 @@ function DismissedRow({ proposal, at }: { proposal: ProposalRow; at: string }) {
     <li className={`${ROW} bg-card-recessed rounded-control opacity-50`}>
       <div className="min-w-0">
         <Mono className="block text-text-dimmer">
-          {proposal.noChange ? "NO CHANGES · not a version" : "DISMISSED · not a version"}
+          {proposal.noChange ? "NO CHANGES" : "DISMISSED"}
+          {savedFromClaude(proposal.origin) ? ` · ${SAVED_FROM_CLAUDE.toUpperCase()}` : ""} · not a version
         </Mono>
         {proposal.reason ? (
           <span className="block text-smaller text-text-dim">{proposal.reason}</span>

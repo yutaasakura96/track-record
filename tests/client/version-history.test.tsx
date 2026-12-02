@@ -50,6 +50,7 @@ const DISMISSED: ProposalRow = {
   generatedAt: "2026-09-05T00:00:00.000Z",
   decidedAt: "2026-09-05T01:00:00.000Z",
   reason: null,
+  origin: "generated",
   noChange: false,
 };
 
