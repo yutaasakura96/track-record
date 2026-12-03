@@ -143,6 +143,7 @@ export function registerRenderRoutes(app: Hono<AppEnv>) {
     const proposalId = await openProposal(db, user.id, target, {
       content: { sections: [] },
       generationStatus: "generating",
+      origin: "generated",
       // What the record held when generation read it, not when the author
       // accepts: a fact that becomes usable in between is new to the version.
       usableFactIds: inputs.usableFactIds,
@@ -187,6 +188,7 @@ export function registerRenderRoutes(app: Hono<AppEnv>) {
             generatedAt: renderProposals.generatedAt,
             decidedAt: renderProposals.decidedAt,
             reason: renderProposals.reason,
+            origin: renderProposals.origin,
             // Whether the proposal said the same as the version it was written
             // against. Judged against THAT version, not today's current one, so a later
             // version does not turn a real proposal into a "no change" one.
@@ -211,6 +213,7 @@ export function registerRenderRoutes(app: Hono<AppEnv>) {
         generatedAt: row.generatedAt.toISOString(),
         decidedAt: row.decidedAt?.toISOString() ?? null,
         reason: row.reason,
+        origin: row.origin,
         noChange: row.noChange,
       })),
     });

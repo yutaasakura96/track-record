@@ -316,6 +316,8 @@ export function createTrackRecordServer(db: Db, userId: string): McpServer {
         const proposalId = await openProposal(db, userId, target, {
           content: settled.content,
           generationStatus: "ready",
+          // The review says Claude wrote it (`docs/10` Screen 2).
+          origin: "mcp",
           usableFactIds: inputs.usableFactIds,
         });
 

@@ -337,7 +337,7 @@ generation safe.
 
 | Region | Spec |
 |---|---|
-| Header (46px) | Breadcrumb `Home / <render name>`, or `Application / <render name>` for a tailored document, its first part a link back to where the review was opened from (the screen has no sidebar) + mono `proposed v<n>` chip (`v<n>` once accepted) · right: regeneration reason (`Regenerated after N new facts entered your record`, `… after N facts could no longer be used`, or both) + **Version history** (ghost). A failed or no-op proposal proposes nothing, so it shows neither the chip nor the reason; a dismissed one drops the chip |
+| Header (46px) | Breadcrumb `Home / <render name>`, or `Application / <render name>` for a tailored document, its first part a link back to where the review was opened from (the screen has no sidebar) + mono `proposed v<n>` chip (`v<n>` once accepted) + mono `Saved from Claude` chip when Claude wrote it (see below) · right: regeneration reason (`Regenerated after N new facts entered your record`, `… after N facts could no longer be used`, or both) + **Version history** (ghost). A failed or no-op proposal proposes nothing, so it shows neither the chip nor the reason; a dismissed one drops the chip |
 | Toolbar (38px) | `N additions` (green dot) · `N removals` (red dot) · section summary · right: `Change N of M` + prev/next icon buttons |
 | Guide (34px) | One line under the toolbar, at the small role in `text-secondary` (#56): `Left is your document as it stands. Right is what it would become. Read the highlighted changes, then keep the current version or accept the proposed one.` |
 | Split body | Two equal columns with a 1px centre rule. Sticky column headers: **Current** + mono `v4` + saved date; **Proposed** + accent `v5 draft` chip + generated timestamp |
@@ -388,6 +388,30 @@ A change with no explanation is a defect.
 - **After Accept** the author returns to Home on the accepted document's language tab (or to the
   application, for a tailored one), with one line: `Saved as v<n> of your <render>.` Keeping the
   current version changes neither the tab nor says anything.
+
+### Saved from Claude · 2026-12-03
+
+A proposal Claude saved through the MCP server's `save_render` (`docs/specs/mcp-spike.md`) is held to the
+same checks and decided the same way as one the app generated. What differs is who wrote it, and the
+author should know whose draft they are judging. The phrase is `Saved from Claude`, nothing longer, and
+it is said wherever the proposal is:
+
+- **Here**, a mono chip `Saved from Claude` after the version chip, on every state of the review
+  (generating never applies: a saved proposal arrives whole). An app-generated proposal has no chip;
+  there is no `Generated here` counterpart, because that is the default the screen has always meant.
+- **Screen 3**, the document's status: `Saved from Claude, waiting for you to check` in place of
+  `A new version is waiting for you to check`, and the next step's line `Claude saved a new version.
+  Nothing changes until you accept it.`
+- **Screen 17**, the notice: `A version saved from Claude is waiting for you. This page stays as it is
+  until you accept it.`
+- **An application's documents**, after the row's meta line: `· saved from Claude, waiting for you to
+  check`.
+- **Screen 5**, a dismissed one's meta: `DISMISSED · SAVED FROM CLAUDE · not a version`.
+
+The reason on the header's right is worded for the writer. Claude did not regenerate anything, so
+`Generated for the first time` and `Regenerated on request` are not said (the chip is the whole
+account), and a change in the record reads `Written after N new facts entered your record` (or
+`… after N facts could no longer be used`, or both).
 
 ### Drafted for you · 2026-10-26
 

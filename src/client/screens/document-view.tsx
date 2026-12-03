@@ -25,7 +25,7 @@ import { ReadFailure } from "../components/read-failure";
 import { useWideEnough } from "../components/too-narrow";
 import { GapNotices } from "../components/gap-notices";
 import { Button, Chip, Dot } from "../components/ui";
-import { absolute } from "../format";
+import { absolute, savedFromClaude } from "../format";
 import { BY_HAND, WORTH_WORDS, type FactEvidence } from "~/shared/evidence";
 import { PHOTO_NOTICE } from "~/shared/photo";
 import { sheetHasPhoto } from "~/render/sheet";
@@ -176,8 +176,12 @@ function Notice({ view, wide }: { view: RenderPage; wide: boolean }) {
       </div>
       {document.status === "proposal_pending" || document.status === "proposal_generating" ? (
         <p className="text-small text-text-muted">
-          A new version is {document.status === "proposal_generating" ? "being written" : "waiting for you"}. This page
-          stays as it is until you accept it.
+          {document.status === "proposal_generating"
+            ? "A new version is being written"
+            : savedFromClaude(document.pendingProposalOrigin)
+              ? "A version saved from Claude is waiting for you"
+              : "A new version is waiting for you"}
+          . This page stays as it is until you accept it.
         </p>
       ) : null}
       {/* Beside Regenerate: what regenerating is not needed for (`docs/06`, 2026-11-04). */}

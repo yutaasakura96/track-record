@@ -23,6 +23,7 @@ const row = (over: Partial<RenderRow> = {}): RenderRow => ({
   newFactsSince: null,
   withdrawnFactsSince: null,
   pendingProposalId: null,
+  pendingProposalOrigin: null,
   progressAt: null,
   ...over,
 });

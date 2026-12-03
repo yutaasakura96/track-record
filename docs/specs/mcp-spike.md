@@ -260,13 +260,17 @@ finds accounts by issuer. Before deploying a Worker older than this change, run
 `update accounts set issuer = 'https://accounts.google.com' where provider_id = 'google' and issuer is null`,
 or a user who first signed in after the upgrade cannot sign in.
 
+### Labelling · done 2026-12-03
+
+A proposal `save_render` opens carries `render_proposals.origin = 'mcp'` (migration 0040), and every screen
+that shows a waiting or dismissed proposal says `Saved from Claude` (`docs/10` Screen 2, decision log
+2026-12-03).
+
 ### Still open
 
 - **Claude Code over HTTP.** Claude Code registers a loopback callback, which `CONNECTOR_REDIRECTS` refuses.
   Allowing it safely means accepting `http://localhost` and `http://127.0.0.1` on any port for native clients
   only; until then the local stdio server is its path.
-- **Labelling.** A proposal saved over MCP looks like any other on the diff screen; a reason such as "Saved from
-  Claude" would say where it came from.
 - **Model seam.** Moving generation from the API to the author's own Claude changes the stack decision that
   names the model seam. The app still calls the API when the author presses Generate; the connector is a
   second path, not a replacement.

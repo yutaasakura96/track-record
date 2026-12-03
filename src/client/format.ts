@@ -26,3 +26,13 @@ export function relative(iso: string): string {
 export function absolute(iso: string): string {
   return new Date(iso).toISOString().slice(0, 10);
 }
+
+/**
+ * What a proposal Claude saved through the MCP server's `save_render` says
+ * about where it came from (`docs/10` Screen 2). One phrase, so the review,
+ * Home and an application say it alike.
+ */
+export const SAVED_FROM_CLAUDE = "Saved from Claude";
+
+/** Whether a waiting or listed proposal was saved by Claude rather than generated here. */
+export const savedFromClaude = (origin: "generated" | "mcp" | null | undefined) => origin === "mcp";

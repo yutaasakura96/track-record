@@ -8465,3 +8465,33 @@ part of this.
 - **Revisit if:** claude.ai starts reusing its registration across connects (then a disconnected
   client should be kept), registrations arrive from several users behind one address, or another auth
   path needs a limit.
+
+### [2026-12-03] A proposal says when Claude saved it
+
+- **Context:** since #178 Claude writes documents through the MCP server's `save_render`, and the
+  proposal it opens looked exactly like one the app generated. `docs/specs/mcp-spike.md` left this as
+  "Labelling" under Still open.
+- **Decision:** `render_proposals.origin` (`proposal_origin`: `generated` · `mcp`, default
+  `generated`, migration 0040) records who wrote the proposal. `openProposal` takes it as a required
+  field, so a third writer has to say what it is. A new enum column with a default is additive: the
+  Worker before it keeps inserting without naming the column, and migrations run before the deploy.
+- **Decision:** the screens say `Saved from Claude` and nothing decides on it. The checks, accept and
+  dismiss are the same, which is the point of `save_render` being held to the generator's own checks.
+  Wording and placements are in `docs/10` Screen 2, "Saved from Claude".
+- **Decision:** `mcp`, not `claude`, as the stored value: it names the path, which is what the row
+  can know. The screen names Claude because that is the only client the connector and the local
+  server are built for.
+- **Decision:** the stored `reason` is worded for the writer. `Regenerated on request` and
+  `Generated for the first time` describe the app's run, so an `mcp` proposal stores none there and
+  lets the chip speak; a changed record still reads `Written after N new facts entered your record`.
+- **Decision:** no backfill. The proposals saved over MCP between #178 and this change read
+  `generated`. A guess (`ready` at insert, no token counts) would also catch a 履歴書 proposal, and a
+  wrong label is worse than none.
+- **Decision:** an accepted version does not carry the origin. A version's `origin` already says
+  `accepted` · `restored` · `edited`, and once the author accepts it the document is theirs.
+- **Verified:** `tests/mcp.test.ts` saves through `save_render` and finds `origin: "mcp"` on the
+  proposal, `pendingProposalOrigin: "mcp"` on `GET /api/renders` and on the dismissed row of the
+  history, then generates through the app and finds `generated`. `tests/client/diff-review.test.tsx`
+  and `tests/client/overview.test.tsx` cover the note and its absence.
+- **Revisit if:** a second MCP client that is not Claude is supported, or the origin should follow a
+  version into its history.
