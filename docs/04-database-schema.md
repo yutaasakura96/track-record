@@ -952,6 +952,21 @@ an account up by (`issuer`, `account_id`); 1.7.3 went back to (`provider_id`, `a
 longer writes it. The column is nullable and kept for the rows that hold it, its unique index is
 dropped, and (`provider_id`, `account_id`) is unique instead.
 
+An `oauth_clients` row that holds no consent and no refresh token is deleted a day after it was
+registered (decision log 2026-12-03, `docs/08` §4). It is a sign-in row, not the record, so this is
+not an exception to "nothing is ever deleted".
+
+---
+
+### 3.21 `rate_limits` · migration 0039, 2026-12-03
+
+Better Auth's rate-limit counters: `key` (unique; the client IP and the path), `count`, and
+`last_request` (`bigint`, epoch milliseconds, as Better Auth writes it). Only client registration is
+counted (`docs/08` §4). A Worker isolate's memory is not shared between requests, so the count lives
+in the database. Like §3.20's tables it is the library's, with no `user_id` and no
+`created_at`/`updated_at`: it describes requests, not anything of a user's, and Better Auth deletes
+rows past their window.
+
 ---
 
 ## 4. The 履歴書 field contract
