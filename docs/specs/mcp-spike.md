@@ -262,7 +262,7 @@ or a user who first signed in after the upgrade cannot sign in.
 
 ### Labelling · done 2026-12-03
 
-A proposal `save_render` opens carries `render_proposals.origin = 'mcp'` (migration 0039), and every screen
+A proposal `save_render` opens carries `render_proposals.origin = 'mcp'` (migration 0040), and every screen
 that shows a waiting or dismissed proposal says `Saved from Claude` (`docs/10` Screen 2, decision log
 2026-12-03).
 

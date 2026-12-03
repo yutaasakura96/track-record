@@ -877,7 +877,7 @@ export const renderProposals = pgTable("render_proposals", {
   /**
    * Who wrote it: `generated` by the app's own model call, `mcp` by Claude
    * through `save_render` (local or the claude.ai connector). The review says
-   * so; nothing decides on it. Rows before migration 0039 read `generated`,
+   * so; nothing decides on it. Rows before migration 0040 read `generated`,
    * including the few saved over MCP between #178 and it (`docs/06`, 2026-12-03).
    */
   origin: proposalOrigin("origin").notNull().default("generated"),

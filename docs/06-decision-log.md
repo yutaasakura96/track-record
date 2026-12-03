@@ -8472,7 +8472,7 @@ part of this.
   proposal it opens looked exactly like one the app generated. `docs/specs/mcp-spike.md` left this as
   "Labelling" under Still open.
 - **Decision:** `render_proposals.origin` (`proposal_origin`: `generated` · `mcp`, default
-  `generated`, migration 0039) records who wrote the proposal. `openProposal` takes it as a required
+  `generated`, migration 0040) records who wrote the proposal. `openProposal` takes it as a required
   field, so a third writer has to say what it is. A new enum column with a default is additive: the
   Worker before it keeps inserting without naming the column, and migrations run before the deploy.
 - **Decision:** the screens say `Saved from Claude` and nothing decides on it. The checks, accept and
