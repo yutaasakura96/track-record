@@ -229,6 +229,10 @@ The same server, reachable from claude.ai, Claude Desktop and the phone with no 
   the SPA's `/consent` screen is where the author allows a client, and it names the host Allow sends the
   code to. Registration is open but takes only Claude's callbacks (`CONNECTOR_REDIRECTS`): a client named
   "Claude" with anyone else's redirect would otherwise be one click on Allow from a token for the record.
+- **Registration limits.** Five registrations an hour from one client IP, then `429` with `X-Retry-After`
+  (Better Auth's limiter on `/oauth2/register` alone, counted in `rate_limits`). claude.ai registers a new
+  client on every connect, so each registration also deletes clients more than a day old holding no consent
+  and no refresh token (`pruneUnusedClients`, decision log 2026-12-03).
 - **Discovery.** The Worker answers `/.well-known/oauth-protected-resource[/api/mcp]` and
   `/.well-known/oauth-authorization-server/api/auth` (`DISCOVERY_PATHS` in `src/server/index.ts`); a request
   without a token gets a `401` whose `WWW-Authenticate` points at the first.
@@ -241,7 +245,9 @@ The same server, reachable from claude.ai, Claude Desktop and the phone with no 
 - **Tests.** `tests/mcp-connector.test.ts` walks claude.ai's path with the suite's stand-in for Google:
   discovery, registration, authorize while signed out, sign-in, consent, token, then `initialize`,
   `tools/list` and a tool call. Missing, altered and out-of-scope tokens are refused, as are a registration
-  naming another callback and a bearer token presented as DPoP.
+  naming another callback and a bearer token presented as DPoP. A sixth registration from one address in an
+  hour is refused while sign-in is not counted, and a day-old unused or disconnected client is deleted by the
+  next registration while a connected one and a new one are kept.
 
 ### Connecting
 
@@ -254,13 +260,17 @@ finds accounts by issuer. Before deploying a Worker older than this change, run
 `update accounts set issuer = 'https://accounts.google.com' where provider_id = 'google' and issuer is null`,
 or a user who first signed in after the upgrade cannot sign in.
 
+### Labelling · done 2026-12-03
+
+A proposal `save_render` opens carries `render_proposals.origin = 'mcp'` (migration 0040), and every screen
+that shows a waiting or dismissed proposal says `Saved from Claude` (`docs/10` Screen 2, decision log
+2026-12-03).
+
 ### Still open
 
 - **Claude Code over HTTP.** Claude Code registers a loopback callback, which `CONNECTOR_REDIRECTS` refuses.
   Allowing it safely means accepting `http://localhost` and `http://127.0.0.1` on any port for native clients
   only; until then the local stdio server is its path.
-- **Labelling.** A proposal saved over MCP looks like any other on the diff screen; a reason such as "Saved from
-  Claude" would say where it came from.
 - **Model seam.** Moving generation from the API to the author's own Claude changes the stack decision that
   names the model seam. The app still calls the API when the author presses Generate; the connector is a
   second path, not a replacement.

@@ -40,6 +40,7 @@ const row = (over: Partial<RenderRow> = {}): RenderRow => ({
   newFactsSince: null,
   withdrawnFactsSince: null,
   pendingProposalId: null,
+  pendingProposalOrigin: null,
   progressAt: null,
   ...over,
 });
@@ -152,6 +153,15 @@ describe("generating a document", () => {
 
     await waitFor(() => expect(pathname()).toBe("/proposals/prop-test-zentrel"));
     expect(api.writes()).toEqual([]);
+  });
+
+  it("says a waiting proposal was saved from Claude when Claude wrote it", async () => {
+    open([row({ status: "proposal_pending", pendingProposalId: "prop-test-quell", pendingProposalOrigin: "mcp" })]);
+    const item = await documentRow();
+
+    expect(within(item).getByText("Saved from Claude, waiting for you to check")).toBeTruthy();
+    expect(within(item).queryByText("A new version is waiting for you to check")).toBeNull();
+    expect(within(item).getByRole("link", { name: "Review changes" })).toBeTruthy();
   });
 
   it("says a proposal is still being written rather than waiting, and still opens it", async () => {

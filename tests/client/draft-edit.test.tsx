@@ -48,6 +48,7 @@ function proposal(overrides: Partial<Proposal> = {}): Proposal {
     generatedAt: "2026-09-01T00:00:00.000Z",
     progressAt: null,
     reason: null,
+    origin: "generated",
     warnings: [],
     drafts: [],
     unchanged: false,

@@ -82,6 +82,8 @@ export const renderKind = pgEnum("render_kind", [
 export const versionOrigin = pgEnum("version_origin", ["accepted", "restored", "edited"]);
 export const proposalStatus = pgEnum("proposal_status", ["pending", "accepted", "dismissed"]);
 export const generationStatus = pgEnum("generation_status", ["generating", "ready", "failed"]);
+/** Who wrote a proposal: the app's own model call, or Claude through the MCP server's `save_render`. */
+export const proposalOrigin = pgEnum("proposal_origin", ["generated", "mcp"]);
 export const importStatus = pgEnum("import_status", ["queued", "extracting", "ready", "failed"]);
 export const chunkStatus = pgEnum("chunk_status", ["pending", "done", "failed"]);
 /**
@@ -340,6 +342,20 @@ export const oauthConsents = pgTable("oauth_consents", {
 export const oauthClientAssertions = pgTable("oauth_client_assertions", {
   id: text("id").primaryKey(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+/**
+ * Better Auth's rate-limit counters, one row per client IP and path. Only
+ * client registration is limited (`createAuth`, decision log 2026-12-03); a
+ * Worker isolate's memory is not shared, so the count lives here. `last_request`
+ * is epoch milliseconds, as Better Auth writes it. Rows past the window are
+ * Better Auth's own to delete.
+ */
+export const rateLimits = pgTable("rate_limits", {
+  id: text("id").primaryKey(),
+  key: text("key").notNull().unique(),
+  count: integer("count").notNull(),
+  lastRequest: bigint("last_request", { mode: "number" }).notNull(),
 });
 
 /* ----------------------------------------------------------- the record */
@@ -858,6 +874,13 @@ export const renderProposals = pgTable("render_proposals", {
    * This column is what the poll reads.
    */
   generationStatus: generationStatus("generation_status").notNull().default("generating"),
+  /**
+   * Who wrote it: `generated` by the app's own model call, `mcp` by Claude
+   * through `save_render` (local or the claude.ai connector). The review says
+   * so; nothing decides on it. Rows before migration 0040 read `generated`,
+   * including the few saved over MCP between #178 and it (`docs/06`, 2026-12-03).
+   */
+  origin: proposalOrigin("origin").notNull().default("generated"),
   /**
    * A stated reason, populated when `failed`. A failure NEVER destroys or
    * mutates a stored version — the current version stays byte-identical and

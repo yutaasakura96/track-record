@@ -114,6 +114,8 @@ export interface RenderState {
   /** Facts the current version was generated from that a document may no longer use. */
   withdrawnFactsSince: number | null;
   pendingProposalId: string | null;
+  /** Who wrote the waiting proposal (`docs/10` Screen 2); `null` when none waits. */
+  pendingProposalOrigin: "generated" | "mcp" | null;
   /** When a proposal being generated last finished a step; `null` otherwise. */
   progressAt: string | null;
 }
@@ -182,6 +184,7 @@ export async function renderState(
         id: renderProposals.id,
         renderId: renderProposals.renderId,
         generationStatus: renderProposals.generationStatus,
+        origin: renderProposals.origin,
         updatedAt: renderProposals.updatedAt,
       })
       .from(renderProposals)
@@ -243,6 +246,7 @@ export async function renderState(
       newFactsSince: since?.added ?? null,
       withdrawnFactsSince: since?.withdrawn ?? null,
       pendingProposalId,
+      pendingProposalOrigin: proposal?.origin ?? null,
       progressAt: proposal?.generationStatus === "generating" ? proposal.updatedAt.toISOString() : null,
     };
   };
@@ -370,6 +374,8 @@ export interface ProposalInit {
   /** `{ sections: [] }` while a model generates into it; the document when it arrives whole. */
   content: RenderContent;
   generationStatus: "generating" | "ready";
+  /** Who is writing it: the app's model call, or Claude through `save_render`. */
+  origin: "generated" | "mcp";
   /** What the record held when the document's inputs were read, not when the author accepts. */
   usableFactIds: string[];
 }
@@ -398,11 +404,13 @@ export async function openProposal(
       content: init.content,
       status: "pending",
       generationStatus: init.generationStatus,
+      origin: init.origin,
       basedOnVersionId: render.currentVersionId,
       reason: regenerationReason(
         render.newFactsSince,
         render.withdrawnFactsSince,
         render.currentVersionNo !== null,
+        init.origin,
       ),
       usableFactIds: init.usableFactIds,
     });

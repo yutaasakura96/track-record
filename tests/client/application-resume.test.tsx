@@ -38,6 +38,7 @@ const document = (over: Partial<ApplicationDocument> = {}): ApplicationDocument 
   newFactsSince: 0,
   withdrawnFactsSince: 0,
   pendingProposalId: null,
+  pendingProposalOrigin: null,
   progressAt: null,
   ...over,
 });
@@ -719,6 +720,7 @@ describe("the review of a tailored résumé", () => {
     proposedVersionNo: 1,
     generatedAt: "2026-10-10T00:00:00.000Z",
     reason: null,
+    origin: "generated",
     warnings: [],
     drafts: [],
     unchanged: false,

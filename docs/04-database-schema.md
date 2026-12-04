@@ -535,9 +535,10 @@ unique index on `application_id`. Since migration 0036 (2026-10-26) that index i
 | `content` | jsonb | no | `{ "sections": [] }` until generation lands. While `generating`, it holds what the run's earlier steps wrote (a story's rounds so far, a résumé awaiting its line rewrite), and is cleared back if the run fails (`03` §6). On a tailored 履歴書 a block may carry `"drafted": true` (2026-10-26): the 志望動機 or 本人希望欄 drafted for the author, cleared when the author confirms or edits it. A proposal holding one is not accepted, so no `render_versions.content` carries the flag |
 | `status` | proposal_status | no | The author's decision: pending, accepted, dismissed |
 | `generation_status` | generation_status | no | Default `'generating'`. The row exists from the moment generation starts, because `POST /api/renders/:kind/generate` returns `202` with a resource to poll. **This is what the poll reads** |
+| `origin` | proposal_origin | no | Migration 0040. `generated` (default): the app's own model call wrote it. `mcp`: Claude saved it through the MCP server's `save_render`, local or the claude.ai connector. Shown on the review and wherever a proposal is listed; **nothing decides on it** — the checks, accept and dismiss are the same. Every row before 0040 reads `generated`, including the few saved over MCP between #178 and it: they cannot be told apart and are not guessed at (`06`, 2026-12-03). An accepted version does not carry it |
 | `generation_error` | text | yes | A stated reason, populated when `failed`. A failure never mutates a stored version |
 | `based_on_version_id` | text | yes | What it was diffed against |
-| `reason` | text | yes | `Regenerated after 3 new facts entered your record`, `… after 1 fact could no longer be used`, or both joined by `and` |
+| `reason` | text | yes | `Regenerated after 3 new facts entered your record`, `… after 1 fact could no longer be used`, or both joined by `and`. On an `mcp` proposal `Written after …`, and null where the app's would say `Generated for the first time` or `Regenerated on request` (`06`, 2026-12-03) |
 | `usable_fact_ids` | text[] | yes | The same set, taken from the read generation was given, which is before the author accepts. Copied to the version on accept. Null before migration 0014 |
 | `generated_at` / `decided_at` | timestamptz | | |
 
@@ -951,6 +952,21 @@ The same migration relaxes `accounts.issuer`. Better Auth 1.7.0 through 1.7.2 re
 an account up by (`issuer`, `account_id`); 1.7.3 went back to (`provider_id`, `account_id`) and no
 longer writes it. The column is nullable and kept for the rows that hold it, its unique index is
 dropped, and (`provider_id`, `account_id`) is unique instead.
+
+An `oauth_clients` row that holds no consent and no refresh token is deleted a day after it was
+registered (decision log 2026-12-03, `docs/08` §4). It is a sign-in row, not the record, so this is
+not an exception to "nothing is ever deleted".
+
+---
+
+### 3.21 `rate_limits` · migration 0039, 2026-12-03
+
+Better Auth's rate-limit counters: `key` (unique; the client IP and the path), `count`, and
+`last_request` (`bigint`, epoch milliseconds, as Better Auth writes it). Only client registration is
+counted (`docs/08` §4). A Worker isolate's memory is not shared between requests, so the count lives
+in the database. Like §3.20's tables it is the library's, with no `user_id` and no
+`created_at`/`updated_at`: it describes requests, not anything of a user's, and Better Auth deletes
+rows past their window.
 
 ---
 

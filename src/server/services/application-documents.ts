@@ -54,6 +54,8 @@ export interface ApplicationDocument {
   /** Facts the current version was generated from that a document may no longer use. */
   withdrawnFactsSince: number | null;
   pendingProposalId: string | null;
+  /** Who wrote the waiting proposal; `null` when none waits. */
+  pendingProposalOrigin: RenderState["pendingProposalOrigin"];
   /** When a proposal being generated last finished a step; `null` otherwise. */
   progressAt: string | null;
 }
@@ -164,6 +166,7 @@ export async function readDocuments(db: Db, userId: string, application: Applica
     newFactsSince: row.newFactsSince,
     withdrawnFactsSince: row.withdrawnFactsSince,
     pendingProposalId: row.pendingProposalId,
+    pendingProposalOrigin: row.pendingProposalOrigin,
     progressAt: row.progressAt,
     onApplication: row.id !== null && onApplication.has(row.id),
     heldBy: !tailored && row.kind === "rirekisho" && choosing && tailoredRirekishoOn ? MAIN_RIREKISHO_HELD : null,

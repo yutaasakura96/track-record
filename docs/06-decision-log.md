@@ -8430,3 +8430,68 @@ part of this.
   panel.
 - **Revisit if:** a second user is invited (the listing and the delete already filter by user), or a
   second kind of connected client appears that needs more than one Disconnect.
+
+### [2026-12-03] Client registration is rate limited, and unused clients are pruned
+
+- **Context:** registration at `/api/auth/oauth2/register` is open (decision log 2026-11-17). It takes
+  only Claude's callbacks, so a registered client is no step toward a token, but nothing stopped a
+  loop of POSTs growing `oauth_clients` without bound, and claude.ai itself registers a new client on
+  every connect. Better Auth has a limiter, and `@better-auth/oauth-provider` already gives
+  `/oauth2/register` a rule of five a minute, but none of it ran: Better Auth switches the limiter on
+  by default only where `NODE_ENV` is `production`, which a Worker never sets, and counts in memory,
+  which Worker isolates do not share.
+- **Decision:** `createAuth` switches the limiter on with `storage: "database"` (a new `rate_limits`
+  table, migration 0039) and counts `/oauth2/register` alone: five an hour per client IP, then `429`
+  with `X-Retry-After`. Every other auth path keeps its earlier, uncounted behaviour (`"/**": false`),
+  because each counted request is a database write and nothing else had a reason to be counted
+  today. The IP is `cf-connecting-ip`, the address Cloudflare saw, which a client cannot set.
+- **Rejected:** Cloudflare's Workers rate limiting binding. Its period is 10 or 60 seconds, too short
+  for a handful an hour, and its counts are per location and eventually consistent. A Durable Object
+  counter would be exact, but is a new binding for what one table row does here.
+- **Decision:** each registration that passes the callback check first deletes clients registered
+  without a user, more than a day ago, holding no consent and no refresh token
+  (`pruneUnusedClients` in `src/server/auth.ts`). That covers a registration nobody allowed and a
+  connection the author ended. Pruning on registration rather than on a Cron Trigger needs no
+  scheduled handler, runs only when the table is about to grow, and the limit above caps how often.
+  It deletes OAuth client rows and, by cascade, nothing a live connection holds; the record is not
+  touched, so "nothing is ever deleted" is not affected.
+- **Supersedes** one line of the 2026-11-21 entry: an ended connection's client registration no
+  longer stays for good. claude.ai registers afresh when it connects again, so nothing reuses it.
+- **Verified:** `tests/mcp-connector.test.ts` takes five registrations from one address and refuses
+  the sixth with a retry of about an hour, while another address still registers; ten sign-ins from
+  one address are not refused, so the limiter's built-in sign-in rule stays off; a day-old unused
+  client and a day-old disconnected one are deleted by the next registration, and a connected one and
+  a new one are kept.
+- **Revisit if:** claude.ai starts reusing its registration across connects (then a disconnected
+  client should be kept), registrations arrive from several users behind one address, or another auth
+  path needs a limit.
+
+### [2026-12-03] A proposal says when Claude saved it
+
+- **Context:** since #178 Claude writes documents through the MCP server's `save_render`, and the
+  proposal it opens looked exactly like one the app generated. `docs/specs/mcp-spike.md` left this as
+  "Labelling" under Still open.
+- **Decision:** `render_proposals.origin` (`proposal_origin`: `generated` · `mcp`, default
+  `generated`, migration 0040) records who wrote the proposal. `openProposal` takes it as a required
+  field, so a third writer has to say what it is. A new enum column with a default is additive: the
+  Worker before it keeps inserting without naming the column, and migrations run before the deploy.
+- **Decision:** the screens say `Saved from Claude` and nothing decides on it. The checks, accept and
+  dismiss are the same, which is the point of `save_render` being held to the generator's own checks.
+  Wording and placements are in `docs/10` Screen 2, "Saved from Claude".
+- **Decision:** `mcp`, not `claude`, as the stored value: it names the path, which is what the row
+  can know. The screen names Claude because that is the only client the connector and the local
+  server are built for.
+- **Decision:** the stored `reason` is worded for the writer. `Regenerated on request` and
+  `Generated for the first time` describe the app's run, so an `mcp` proposal stores none there and
+  lets the chip speak; a changed record still reads `Written after N new facts entered your record`.
+- **Decision:** no backfill. The proposals saved over MCP between #178 and this change read
+  `generated`. A guess (`ready` at insert, no token counts) would also catch a 履歴書 proposal, and a
+  wrong label is worse than none.
+- **Decision:** an accepted version does not carry the origin. A version's `origin` already says
+  `accepted` · `restored` · `edited`, and once the author accepts it the document is theirs.
+- **Verified:** `tests/mcp.test.ts` saves through `save_render` and finds `origin: "mcp"` on the
+  proposal, `pendingProposalOrigin: "mcp"` on `GET /api/renders` and on the dismissed row of the
+  history, then generates through the app and finds `generated`. `tests/client/diff-review.test.tsx`
+  and `tests/client/overview.test.tsx` cover the note and its absence.
+- **Revisit if:** a second MCP client that is not Claude is supported, or the origin should follow a
+  version into its history.

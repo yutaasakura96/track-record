@@ -9,8 +9,10 @@
  * request: with it gone, the next call is refused, and the client has to send
  * the author through sign-in and consent again.
  *
- * The client registration itself stays: it belongs to Claude, not to the author,
- * and connecting again reuses it.
+ * The client registration itself is not deleted here: it belongs to Claude, not
+ * to the author. Holding no consent and no refresh token, it is pruned a day
+ * after it was registered (`pruneUnusedClients` in `auth.ts`); claude.ai
+ * registers a new client when it connects again.
  */
 import type { Hono } from "hono";
 import { and, desc, eq, max } from "drizzle-orm";

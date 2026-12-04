@@ -36,6 +36,7 @@ import { ReadFailure } from "../components/read-failure";
 import { RENDER_LANGUAGE } from "~/shared/render-content";
 import { useDocumentLanguageStore } from "../stores/document-language";
 import { useFlashStore } from "../stores/flash";
+import { SAVED_FROM_CLAUDE, savedFromClaude } from "../format";
 import type { SentPage } from "~/render/sent-page";
 
 type FirstPreview = { title: string; page: SentPage };
@@ -121,6 +122,11 @@ function Header({ proposal }: { proposal: Proposal }) {
         <Chip className="ml-4">
           {proposal.status === "accepted" ? `v${proposal.proposedVersionNo}` : `proposed v${proposal.proposedVersionNo}`}
         </Chip>
+      ) : null}
+      {/* Who wrote it, on every state of the review: the checks are the same
+          either way, but the author should know whose draft they are judging. */}
+      {savedFromClaude(proposal.origin) ? (
+        <Chip className="ml-4">{SAVED_FROM_CLAUDE}</Chip>
       ) : null}
       <div className="ml-auto flex items-center gap-10">
         {proposal.reason && showsReason ? (
