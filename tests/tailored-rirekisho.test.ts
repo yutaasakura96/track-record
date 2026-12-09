@@ -189,9 +189,9 @@ describe("making a tailored 履歴書 from an application", () => {
     expect(own((await (await tailor(made.id)).json()) as Detail).ref).toBe(ref);
   });
 
-  it("is refused for any kind but a résumé and a 履歴書", async () => {
+  it("is refused for any kind but a résumé, a 履歴書 and a 職務経歴書", async () => {
     const made = await add();
-    for (const kind of ["shokumu_keirekisho", "career_story_ja", "nonsense"]) {
+    for (const kind of ["career_story_en", "career_story_ja", "nonsense"]) {
       expect((await tailor(made.id, kind)).status, kind).toBe(422);
     }
     expect((await client.post(`/api/applications/${made.id}/tailored-resume`)).status).toBe(404);

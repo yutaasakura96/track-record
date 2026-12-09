@@ -29,6 +29,7 @@ import { parseBody } from "../services/validate";
 import { interviewsOf } from "../services/interviews";
 import {
   freezeDocuments,
+  heldKind,
   liveCopies,
   readDocuments,
   readResumeLines,
@@ -59,7 +60,7 @@ import {
 } from "~/shared/application";
 import { creditsExhaustedError } from "../services/model-credits";
 import { ModelUnavailableError, type ModelUsage, type PostingReading } from "~/model";
-import type { NamedVersion } from "~/shared/application-documents";
+import { SENDABLE_TITLE, type NamedVersion } from "~/shared/application-documents";
 import type { AppEnv } from "../env";
 import type { Db } from "../db/client";
 
@@ -589,8 +590,9 @@ export async function saveStanding(
       ...alongside,
     ]);
   } catch (error) {
-    if (violatesUnique(error, "application_one_rirekisho")) {
-      throw new ApiError("conflict", "Take one 履歴書 off this application before moving it back to Not applied.");
+    const held = heldKind(error);
+    if (held) {
+      throw new ApiError("conflict", `Take one ${SENDABLE_TITLE[held]} off this application before moving it back to Not applied.`);
     }
     // 22012 is division by zero: the guard above found the application changed since it was read.
     let stale = false;

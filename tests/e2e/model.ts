@@ -76,6 +76,31 @@ export const e2eModel: ModelSeam = {
           : []),
       ] };
     }
+    // A 職務経歴書, main or tailored (`docs/06`, 2026-12-09): laid out per
+    // employer, every block written from the facts, nothing drafted.
+    if (spec.kind === "shokumu_keirekisho") {
+      const cited = facts.map((fact) => fact.id);
+      return { sections: [
+        { key: "summary", heading: "経歴要約", blocks: [
+          { id: "blk_summary", kind: "paragraph" as const, text: spec.jobDescription ? "決済基盤の運用改善に携わってきました。この職種で求められるバッチ処理の経験があります。" : "決済基盤の運用改善に携わってきました。", factIds: cited },
+        ] },
+        { key: "skills", heading: "活かせるスキル・経験", blocks: [
+          { id: "blk_skill_row", kind: "row" as const, text: "バッチ処理", factIds: [] },
+          { id: "blk_skill", kind: "paragraph" as const, text: "夜間バッチの設計と短縮。", factIds: cited },
+        ] },
+        ...spec.employers.map((employer, index) => ({
+          key: `employer:${employer.id}`,
+          heading: employer.name,
+          blocks: [
+            { id: `blk_scope_${index}`, kind: "paragraph" as const, text: "決済基盤のバックエンド開発を担当。", factIds: cited },
+            { id: `blk_outcome_${index}`, kind: "bullet" as const, text: "決済基盤の夜間処理を改善", factIds: cited },
+          ],
+        })),
+        { key: "self_pr", heading: "自己PR", blocks: [
+          { id: "blk_self_pr", kind: "paragraph" as const, text: "数値で確かめられる改善を続けてきました。", factIds: cited },
+        ] },
+      ] };
+    }
     if (spec.kind === "rirekisho" && spec.desiredRoleNote?.startsWith("jp-check-")) {
       const note = spec.desiredRoleNote;
       const text = note === "jp-check-onsha"
