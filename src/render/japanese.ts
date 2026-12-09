@@ -27,6 +27,16 @@ import { resolveEmployer } from "./attribution";
 import { documentFilename, kindLabel } from "./filename";
 import { documentDate, identityLines, type RenderIdentity } from "./identity";
 import { PROSE_SECTION_KEYS } from "./rirekisho";
+import { employerIdOfChapter } from "./chapters";
+import {
+  ACHIEVEMENTS_LABEL,
+  PROJECT_OUTCOMES_LABEL,
+  SKILLS_SECTION,
+  isExperienceSectionKey,
+  isLaidOutShokumu,
+  projectIdOfSection,
+} from "./shokumu";
+import { capitalInJapanese } from "./yen";
 
 export type EmploymentType = "full_time" | "contract" | "dispatch" | "part_time" | "independent";
 
@@ -49,6 +59,10 @@ export interface JapaneseEmployer {
   endedOn: string | null;
   /** Oldest first. */
   roles: { title: string; startedOn: string; endedOn: string | null }[];
+  /** 事業内容, 資本金 in yen and 従業員数: printed under the header by the laid-out 職務経歴書. */
+  businessDescription?: string | null;
+  capitalYen?: number | null;
+  headcount?: number | null;
 }
 
 export interface EmployerHeader {
@@ -61,7 +75,13 @@ export interface EmployerHeader {
   factIds: string[];
 }
 
-export type JapaneseBlock = EmployerHeader | { kind: BlockKind; text: string; factIds: string[] };
+/** A two-column table: the skills section of the laid-out 職務経歴書, label | description. */
+export interface JapaneseTable {
+  kind: "table";
+  rows: { label: string; text: string; factIds: string[] }[];
+}
+
+export type JapaneseBlock = EmployerHeader | JapaneseTable | { kind: BlockKind; text: string; factIds: string[] };
 
 export interface JapaneseSection {
   key: string;
@@ -124,6 +144,10 @@ export function assembleJapanese(args: {
   }));
   const [name = "", ...contact] = identityLines(kind, identity);
 
+  if (kind === "shokumu_keirekisho" && isLaidOutShokumu(content)) {
+    return { kind, title: RENDER_TITLE[kind], stamp: documentDate(kind, today), name, contact, sections: laidOutSections(content, employers) };
+  }
+
   const sections = content.sections
     .filter((section) => section.blocks.length > 0)
     .map((section): JapaneseSection => ({
@@ -144,8 +168,89 @@ export function assembleJapanese(args: {
   return { kind, title: RENDER_TITLE[kind], stamp: documentDate(kind, today), name, contact, sections };
 }
 
+/** The heading the laid-out 職務経歴書 prints over its employer blocks. */
+export const LAID_OUT_EXPERIENCE_HEADING = "職務経歴";
+
+/** The record's rows under an employer's header: 事業内容, then 資本金・従業員数. */
+export function employerRecordRows(employer: JapaneseEmployer): { kind: "row"; text: string; factIds: string[] }[] {
+  const rows: { kind: "row"; text: string; factIds: string[] }[] = [];
+  const business = employer.businessDescription?.trim();
+  if (business) rows.push({ kind: "row", text: `事業内容：${business}`, factIds: [] });
+  const scale = [
+    employer.capitalYen ? `資本金：${capitalInJapanese(employer.capitalYen)}` : null,
+    employer.headcount ? `従業員数：${employer.headcount.toLocaleString("ja-JP")}名` : null,
+  ].filter((part): part is string => part !== null);
+  if (scale.length > 0) rows.push({ kind: "row", text: scale.join("　"), factIds: [] });
+  return rows;
+}
+
+/** A skills section's row-and-paragraph pairs as one table. A paragraph with no label above it takes an empty label. */
+export function skillsTable(blocks: readonly { kind: BlockKind; text: string; factIds: string[] }[]): JapaneseTable {
+  const rows: JapaneseTable["rows"] = [];
+  let label: string | null = null;
+  for (const block of blocks) {
+    if (block.kind === "row") {
+      if (label !== null) rows.push({ label, text: "", factIds: [] });
+      label = block.text.trim();
+      continue;
+    }
+    rows.push({ label: label ?? "", text: block.text, factIds: block.factIds });
+    label = null;
+  }
+  if (label !== null) rows.push({ label, text: "", factIds: [] });
+  return { kind: "table", rows };
+}
+
+/**
+ * The laid-out 職務経歴書's sections (`docs/specs/shokumu-template.md`): the
+ * skills as a table, and every employer and project section gathered under one
+ * 職務経歴 heading, each employer opened by the record's header and rows.
+ */
+function laidOutSections(content: RenderContent, employers: readonly JapaneseEmployer[]): JapaneseSection[] {
+  const out: JapaneseSection[] = [];
+  let experience: JapaneseSection | null = null;
+  for (const section of content.sections) {
+    if (section.blocks.length === 0) continue;
+    const employerId = employerIdOfChapter(section.key);
+    const projectId = projectIdOfSection(section.key);
+    if (employerId === null && projectId === null) {
+      experience = null;
+      out.push(
+        section.key === SKILLS_SECTION
+          ? { key: section.key, heading: section.heading, blocks: [skillsTable(section.blocks)] }
+          : { key: section.key, heading: section.heading, blocks: section.blocks.map((b) => ({ kind: b.kind, text: b.text, factIds: b.factIds })) },
+      );
+      continue;
+    }
+    if (experience === null) {
+      experience = { key: "experience", heading: LAID_OUT_EXPERIENCE_HEADING, blocks: [] };
+      out.push(experience);
+    }
+    const blocks = experience.blocks;
+    if (employerId !== null) {
+      const employer = employers.find((e) => e.id === employerId);
+      if (employer) blocks.push(employerHeader(employer), ...employerRecordRows(employer));
+      else blocks.push({ kind: "paragraph", text: section.heading, factIds: [] });
+    } else {
+      blocks.push({ kind: "row", text: `プロジェクト：${section.heading}`, factIds: [] });
+    }
+    let labelled = false;
+    for (const block of section.blocks) {
+      if (block.kind === "bullet" && !labelled) {
+        blocks.push({ kind: "row", text: employerId !== null ? ACHIEVEMENTS_LABEL : PROJECT_OUTCOMES_LABEL, factIds: [] });
+        labelled = true;
+      }
+      blocks.push({ kind: block.kind, text: block.text, factIds: block.factIds });
+    }
+  }
+  return out;
+}
+
 /** Each block as the text it prints, the header as {@link headerLine} and its roles as a line of their own. */
 export function blockLines(block: JapaneseBlock): { kind: BlockKind; text: string; factIds: string[] }[] {
+  if (block.kind === "table") {
+    return block.rows.map((row) => ({ kind: "row" as const, text: row.label ? `${row.label}：${row.text}` : row.text, factIds: row.factIds }));
+  }
   if (block.kind !== "employer") return [block];
   return [
     { kind: "paragraph", text: headerLine(block), factIds: block.factIds },
@@ -164,6 +269,11 @@ export function japaneseMarkdown(doc: JapaneseDocument): string {
       if (block.kind === "employer") {
         lines.push(`### ${headerLine(block)}`, "");
         if (block.roles) lines.push(block.roles, "");
+        continue;
+      }
+      if (block.kind === "table") {
+        const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
+        lines.push("| | |", "| --- | --- |", ...block.rows.map((row) => `| **${cell(row.label)}** | ${cell(row.text)} |`), "");
         continue;
       }
       lines.push(block.kind === "bullet" ? `- ${block.text}` : block.text, "");
@@ -421,7 +531,9 @@ export function japaneseAdvisories(content: RenderContent, spec: RenderSpec): st
   const advisories: string[] = [];
   for (const [i, section] of content.sections.entries()) {
     const texts = [section.heading, ...section.blocks.map((b) => b.text)];
-    const name = SECTION_NAMES[spec.kind]?.[section.key];
+    const name =
+      SECTION_NAMES[spec.kind]?.[section.key] ??
+      (spec.kind === "shokumu_keirekisho" && isExperienceSectionKey(section.key) ? "職務経歴" : undefined);
     const where = name === undefined ? `section ${i + 1}` : name;
     // The 履歴書's 本人希望欄 is the one cell addressed to the company that
     // receives it, and a tailored 履歴書's 志望動機 is the other: it is written
@@ -449,7 +561,7 @@ export function japaneseAdvisories(content: RenderContent, spec: RenderSpec): st
     if (long > 0) {
       advisories.push(`${plural(long, "bullet", "bullets")} in ${where} ${long === 1 ? "runs" : "run"} over ${MAX_SHOKUMU_BULLET_LENGTH} characters.`);
     }
-    if (section.key !== "experience") continue;
+    if (!isExperienceSectionKey(section.key)) continue;
     const politeEndings = bullets.filter((b) => DESU_MASU_ENDING.test(b.text.trim())).length;
     if (politeEndings > 0) {
       advisories.push(

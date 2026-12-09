@@ -20,7 +20,6 @@ import { parseGeneratedRender } from "~/model/generate";
 import type { RenderFact, RenderSpec } from "~/model/types";
 import { periodJa } from "~/render/japanese";
 import { monthSpan } from "~/render/resume";
-import { capitalInJapanese } from "~/render/yen";
 import { gapLabelJa, gapMonthsEn } from "~/shared/career-gap";
 import type { BlockKind, RenderContent } from "~/shared/render-content";
 import { EMPLOYERS, INDEPENDENT_PROJECTS } from "./fixture";
@@ -555,37 +554,30 @@ function shokumu(facts: readonly RenderFact[], spec: RenderSpec): DraftSection[]
     ];
   });
 
-  const experience = spec.employers.flatMap((e) => {
-    const key = employerKey(e.name);
-    const written = SHOKUMU[key];
-    const at = facts.filter((f) => f.employer?.id === e.id);
-    const scale = [
-      ...(e.capitalYen !== null ? [`資本金：${capitalInJapanese(e.capitalYen)}`] : []),
-      ...(e.headcount !== null ? [`従業員数：${e.headcount}名`] : []),
-    ];
+  // One section per employer and per project under it, as the layout reads
+  // them (`docs/specs/shokumu-template.md`): the header, 事業内容, 資本金 and
+  // 技術スタック are the record's, so the demo writes only the bullets.
+  const experience: DraftSection[] = spec.employers.flatMap((e) => {
+    const written = SHOKUMU[employerKey(e.name)];
     const projects = spec.projects.filter((p) => p.employerId === e.id);
     const loose = written.filter((line) => line.project === undefined);
-    const technologies = [...new Set(at.flatMap((f) => f.technologies))];
     return [
-      { kind: "paragraph" as const, text: e.name, factIds: [] },
-      ...(e.businessDescription ? [{ kind: "row" as const, text: `事業内容：${e.businessDescription}`, factIds: [] }] : []),
-      ...(scale.length > 0 ? [{ kind: "row" as const, text: scale.join("　"), factIds: [] }] : []),
-      ...projects.flatMap((p) => [
-        { kind: "row" as const, text: `プロジェクト：${p.name}${p.summaryJa ? `　${p.summaryJa}` : ""}`, factIds: [] },
-        { kind: "row" as const, text: "技術的成果：", factIds: [] },
-        ...draftBlocks(facts, written.filter((line) => line.project === projectKey(p.name))),
-      ]),
-      ...(loose.length > 0 ? [{ kind: "row" as const, text: "主な実績：", factIds: [] }, ...draftBlocks(facts, loose)] : []),
-      ...(technologies.length > 0
-        ? [{ kind: "row" as const, text: `技術スタック：${technologies.join("、")}`, factIds: at.filter((f) => f.technologies.length > 0).map((f) => f.id) }]
-        : []),
+      ...(loose.length > 0 ? [{ key: `employer:${e.id}`, heading: e.name, blocks: draftBlocks(facts, loose) }] : []),
+      ...projects.map((p) => ({
+        key: `project:${p.id}`,
+        heading: p.name,
+        blocks: [
+          ...(p.summaryJa ? [{ kind: "paragraph" as const, text: p.summaryJa, factIds: [] }] : []),
+          ...draftBlocks(facts, written.filter((line) => line.project === projectKey(p.name))),
+        ],
+      })),
     ];
   });
 
   return [
     { key: "summary", heading: "経歴要約", blocks: draftBlocks(facts, [SHOKUMU_SUMMARY]) },
     { key: "skills", heading: "活かせるスキル・経験", blocks: skills },
-    { key: "experience", heading: "職務経歴", blocks: experience },
+    ...experience,
     { key: "self_pr", heading: "自己PR", blocks: draftBlocks(facts, SELF_PR) },
   ];
 }

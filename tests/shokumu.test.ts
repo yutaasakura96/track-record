@@ -7,12 +7,11 @@
  * something else in the codebase reads, where the register drifting apart from
  * that reader is silent:
  *
- *   - the section key `npm run measure` and `npm run check:attribution` look
- *     under, which is `experience` for this render as much as for the résumé;
- *   - the one-paragraph-per-employer rule, which is not a style preference but
- *     the thing that keeps `experienceGroups` splitting the section by employer;
- *   - the instruction not to convert 資本金, which is only safe because
- *     `capitalInJapanese` did the conversion first.
+ *   - the section keys `npm run measure` and `npm run check:attribution` look
+ *     under: one per employer, keyed by its id, as the résumé's are;
+ *   - the paragraph-then-bullets shape and the budget `shapeShokumuContent`
+ *     cuts to;
+ *   - what the record prints and the model must not write.
  *
  * The same reasoning as `tests/prompt.test.ts`: a value can pass the type check
  * all the way to the model and still never arrive.
@@ -30,7 +29,8 @@ import { experienceBullets, measureBullets } from "~/render/metrics";
 import type { RenderContent } from "~/shared/render-content";
 import { RENDER_KINDS } from "~/shared/render-content";
 import { leavesOutEducation } from "~/shared/education";
-import { CERTIFICATIONS_SECTION, EDUCATION_SECTION } from "~/render/shokumu";
+import { CERTIFICATIONS_SECTION, EDUCATION_SECTION, SHOKUMU_PROJECT_PREFIX } from "~/render/shokumu";
+import { EMPLOYER_CHAPTER_PREFIX } from "~/render/chapters";
 
 const definition = RENDER_DEFINITIONS.shokumu_keirekisho;
 
@@ -69,26 +69,27 @@ describe("the 職務経歴書 spec", () => {
 });
 
 describe("the register's contract with the rest of the codebase", () => {
-  it("writes the employer body under the key both instruments read", () => {
-    // `metrics.ts` and `attribution.ts` hold the key separately and are kept in
-    // step by test rather than by import. A third render writing its employer
-    // body under some other key would measure as zero bullets and check as zero
-    // groups — both instruments silently reporting nothing against nothing.
+  it("writes each employer's body under the key both instruments read", () => {
+    // `metrics.ts` and `attribution.ts` read an employer's bullets from a
+    // section keyed by its id, as the résumé and the stories write them. A
+    // register writing them under some other key would measure as zero
+    // bullets and check as zero groups (`docs/specs/shokumu-template.md`).
     expect(MEASURED_SECTION).toBe(ATTRIBUTED_SECTION);
-    expect(definition.register).toContain(`"${MEASURED_SECTION}"`);
+    expect(definition.register).toContain(`key "${EMPLOYER_CHAPTER_PREFIX}<id>"`);
+    expect(definition.register).toContain(`key "${SHOKUMU_PROJECT_PREFIX}<id>"`);
   });
 
-  it("states the one-paragraph-per-employer rule the grouping depends on", () => {
-    // `experienceGroups` opens a new employer group at every `paragraph` block.
-    // A register that let a project heading be a paragraph would split one
-    // employer into several groups, and the bullets under the second heading
-    // would never be checked against the employer the heading does not name.
-    expect(definition.register).toContain('exactly ONE block of kind "paragraph"');
-    expect(definition.register).toContain("starts a new employer");
+  it("states the paragraph-then-bullets shape the layout keeps, and the budget it cuts to", () => {
+    // `shapeShokumuContent` keeps one paragraph and the bullets up to the
+    // employer's budget, the ones written first. A register that did not say
+    // so would lose the bullets the model meant most.
+    expect(definition.register).toContain('ONE "paragraph"');
+    expect(definition.register).toContain("bullet budget");
+    expect(definition.register).toContain("lead with what matters most");
   });
 
   it("names every section it claims to write", () => {
-    for (const key of ["summary", "skills", "experience", "self_pr"]) {
+    for (const key of ["summary", "skills", "self_pr"]) {
       expect(definition.register, `${key} is not named`).toContain(`"${key}"`);
     }
   });
@@ -101,11 +102,17 @@ describe("the register's contract with the rest of the codebase", () => {
     expect(definition.register).not.toContain(`"${EDUCATION_SECTION}"`);
   });
 
-  it("forbids converting the 資本金 figure, because the prompt converted it already", () => {
-    // The rule is only safe in company with `capitalInJapanese`. Asserted here
-    // so that removing the conversion from the prompt breaks a test naming the
-    // register, rather than producing a 資本金 line a model divided by hand.
-    expect(definition.register).toContain("never convert the yen figure yourself");
+  it("leaves 事業内容, 資本金, 従業員数 and 技術スタック to the record", () => {
+    // The layout prints all four from the record and computes the last; a
+    // register still asking for them would have the model write rows the
+    // layout never reads (`docs/specs/shokumu-template.md`).
+    expect(definition.register).toContain("事業内容, 資本金, 従業員数 and 技術スタック are all printed from the record. Write none of them");
+    expect(definition.register).not.toContain("never convert the yen figure yourself");
+  });
+
+  it("keeps the screening rules: no account of the author's own mistakes, and Japanese terms", () => {
+    expect(definition.register).toContain("does not recount the author's own mistakes");
+    expect(definition.register).toContain("エスカレーション");
   });
 
   it("is the flat register, stated against the résumé rather than alone", () => {

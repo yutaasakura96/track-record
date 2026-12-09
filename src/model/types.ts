@@ -170,9 +170,11 @@ export interface RenderSpec {
     /** Where the job was, in English. Printed in the résumé's job header, never sent to be written. */
     city: string | null;
     /**
-     * How many bullets the English résumé writes for this employer (issue
-     * #107). Set on that render alone, and computed here rather than left to
-     * the model: what makes two pages is an age, and an age is arithmetic.
+     * How many bullets the English résumé (issue #107) or the 職務経歴書
+     * (`docs/specs/shokumu-template.md`) writes for this employer. Set on those
+     * two renders alone, each with its own numbers, and computed here rather
+     * than left to the model: what bounds a document is an age, and an age is
+     * arithmetic.
      */
     bullets?: { min: number; max: number };
   }[];

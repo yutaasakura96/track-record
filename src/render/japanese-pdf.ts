@@ -26,6 +26,7 @@ import {
   JA_RULE,
   JA_SIZE,
   JA_SPACE,
+  JA_TABLE,
   JA_TEXT_WIDTH,
   jaLine,
   rowLabel,
@@ -62,17 +63,30 @@ interface Block {
   dates: PdfRun | null;
   rule: boolean;
   keepNext: boolean;
+  /** A row of the skills table: its label, set in the left cell, the runs in the right one. */
+  cell: PdfRun[] | null;
 }
 
 interface Laid extends Block {
   lines: PdfRun[][];
+  /** The label cell's lines, for a table row. */
+  labelLines: PdfRun[][];
 }
 
 /** What a block holds before the faces exist: the text, and which face each part is set in. */
-type Draft = Omit<Block, "runs" | "bullet" | "dates"> & {
+type Draft = Omit<Block, "runs" | "bullet" | "dates" | "cell"> & {
   runs: { text: string; bold: boolean; size: number }[];
   bullet: string | null;
   dates: { text: string; size: number } | null;
+  cell: { text: string; bold: boolean; size: number }[] | null;
+};
+
+/** The table's measures, in points. */
+const CELL = {
+  label: twips(JA_TABLE.labelWidth),
+  padding: twips(JA_TABLE.padding),
+  border: JA_TABLE.border / 8,
+  shade: rgb(0xf2 / 255, 0xf2 / 255, 0xf2 / 255),
 };
 
 export async function japanesePdf(doc: JapaneseDocument, metadata: { title: string; author: string }): Promise<Uint8Array> {
@@ -81,7 +95,7 @@ export async function japanesePdf(doc: JapaneseDocument, metadata: { title: stri
   // is drawn, and the faces are then cut to exactly those characters.
   const text = { regular: "", bold: "" };
   for (const draft of drafts) {
-    for (const run of draft.runs) {
+    for (const run of [...draft.runs, ...(draft.cell ?? [])]) {
       refuseMissing(run.bold ? boldFace : regularFace, run.text, draft.where);
       text[run.bold ? "bold" : "regular"] += run.text;
     }
@@ -111,14 +125,20 @@ export async function japanesePdf(doc: JapaneseDocument, metadata: { title: stri
       runs: draft.runs.map((r) => run(r.text, r.bold, r.size)),
       bullet: draft.bullet ? run(draft.bullet, false, points(JA_SIZE.body)) : null,
       dates: draft.dates ? run(draft.dates.text, false, draft.dates.size) : null,
+      cell: draft.cell ? draft.cell.map((r) => run(r.text, r.bold, r.size)) : null,
     };
   });
   const textWidth = twips(JA_TEXT_WIDTH);
   const laid = blocks.map((block): Laid => {
+    if (block.cell) {
+      const labelWidth = CELL.label - 2 * CELL.padding;
+      const width = textWidth - CELL.label - 2 * CELL.padding;
+      return { ...block, lines: breakLines(block.runs, width, width), labelLines: breakLines(block.cell, labelWidth, labelWidth) };
+    }
     const width = textWidth - block.indent;
     // The date takes its width and a gap of one character off the first line.
     const reserved = block.dates ? widthOf(block.dates) + block.dates.size : 0;
-    return { ...block, lines: breakLines(block.runs, width, width - reserved) };
+    return { ...block, lines: breakLines(block.runs, width, width - reserved), labelLines: [] };
   });
 
   const tags = new Tags(pdf);
@@ -149,6 +169,7 @@ function draftsFor(doc: JapaneseDocument): Draft[] {
     dates: null,
     rule: false,
     keepNext: false,
+    cell: null,
     ...extra,
   });
   const text = (value: string, size: number, bold = false) => ({ text: value, size: points(size), bold });
@@ -185,6 +206,13 @@ function draftFor(
   text: (value: string, size: number, bold?: boolean) => Draft["runs"][number],
 ): Draft[] {
   const body = JA_SIZE.body;
+  if (block.kind === "table") {
+    return block.rows.map((row, i) =>
+      plain([text(row.text, body)], body, { before: i === 0 ? JA_SPACE.paragraph.before : 0, after: i === block.rows.length - 1 ? JA_SPACE.paragraph.after : 0 }, where, {
+        cell: [text(row.label, body, true)],
+      }),
+    );
+  }
   if (block.kind === "employer") {
     const header = plain(
       [text(block.name, JA_SIZE.employer, true), text(`　${block.employment}`, JA_SIZE.employer)],
@@ -232,6 +260,44 @@ function place(pdf: PDFDocument, tags: Tags, blocks: Laid[]) {
   let after = 0;
 
   blocks.forEach((block, index) => {
+    if (block.cell) {
+      const height = cellHeight(block);
+      const before = y === top ? 0 : Math.max(after, block.before);
+      if (y - before - height < bottom && y !== top) newPage();
+      else y -= before;
+      list = null;
+      const rowTop = y;
+      const left = margin;
+      const split = margin + CELL.label;
+      const right = margin + textWidth;
+      tags.artifact(page, () => {
+        page.drawRectangle({ x: left, y: rowTop - height, width: CELL.label, height, color: CELL.shade });
+        for (const [x0, x1] of [[left, split], [split, right]] as const) {
+          page.drawRectangle({ x: x0, y: rowTop - height, width: x1 - x0, height, borderColor: BLACK, borderWidth: CELL.border });
+        }
+      });
+      const column = (lines: PdfRun[][], x0: number) => {
+        const element = tags.element("P", tags.root);
+        let lineTop = rowTop - CELL.padding;
+        for (const line of lines) {
+          const largest = Math.max(...line.map((r) => r.size), JA_SIZE.body / 2);
+          const baseline = lineTop - (block.pitch - largest * (ASCENT + DESCENT)) / 2 - largest * ASCENT;
+          tags.mark(page, element, () => {
+            let x = x0 + CELL.padding;
+            for (const run of line) {
+              draw(page, run, x, baseline);
+              x += widthOf(run);
+            }
+          });
+          lineTop -= block.pitch;
+        }
+      };
+      column(block.labelLines, left);
+      column(block.lines, split);
+      y = rowTop - height;
+      after = block.after;
+      return;
+    }
     // Between two paragraphs, the larger of the space after the first and
     // before the second, as the résumé's PDF measured Word to leave; none at
     // the head of a page.
@@ -292,8 +358,12 @@ function place(pdf: PDFDocument, tags: Tags, blocks: Laid[]) {
 }
 
 /** The height a block needs on this page: all of a short or kept one, and its followers while it keeps with them. */
+/** A table row's height: its taller cell, padded. */
+const cellHeight = (block: Laid) => Math.max(block.lines.length, block.labelLines.length, 1) * block.pitch + 2 * CELL.padding;
+
 function roomFor(blocks: Laid[], index: number): number {
   const block = blocks[index]!;
+  if (block.cell) return cellHeight(block);
   const whole = (item: Laid) => item.lines.length * item.pitch + (item.rule ? JA_RULE.space + JA_RULE.size / 8 : 0);
   const least = (item: Laid) => (item.keepNext || item.lines.length <= 3 ? whole(item) : 2 * item.pitch);
   if (!block.keepNext) return least(block);
