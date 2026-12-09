@@ -56,16 +56,21 @@ export const e2eModel: ModelSeam = {
           : note === "jp-check-shokumu-connector-prose"
             ? "React and design"
             : "プログラミング言語";
-      const row = note === "jp-check-shokumu-e2"
-        ? "プロジェクト：決済元帳の再構築 Replaced an update-in-place balance table with a double-entry, append-only ledger."
-        : "プロジェクト：決済元帳の再構築";
+      // The employer's 業務内容 paragraph: E2 is a Japanese description with an English sentence after it.
+      const described = note === "jp-check-shokumu-e2"
+        ? "決済元帳の再構築を担当。 Replaced an update-in-place balance table with a double-entry, append-only ledger."
+        : "決済元帳の再構築を担当。";
       const bullet = note === "jp-check-shokumu-advisory" ? `${"決済基盤を改善し、".repeat(14)}成果を確認しました。` : "決済基盤を改善";
+      // Laid out per employer (`docs/specs/shokumu-template.md`); the spec creates one before these generations.
+      const employer = spec.employers[0];
       return { sections: [
         { key: "skills", heading: "活かせるスキル・経験", blocks: [{ id: "blk_skills", kind: "row" as const, text: skills, factIds: [] }] },
-        { key: "experience", heading: "職務経歴", blocks: [
-          { id: "blk_project", kind: "row" as const, text: row, factIds: [] },
-          { id: "blk_outcome", kind: "bullet" as const, text: bullet, factIds: facts.map((fact) => fact.id) },
-        ] },
+        ...(employer
+          ? [{ key: `employer:${employer.id}`, heading: employer.name, blocks: [
+              { id: "blk_described", kind: "paragraph" as const, text: described, factIds: [] },
+              { id: "blk_outcome", kind: "bullet" as const, text: bullet, factIds: facts.map((fact) => fact.id) },
+            ] }]
+          : []),
         ...(note === "jp-check-shokumu-model-certifications"
           ? [{ key: "certifications", heading: "保有資格", blocks: [{ id: "blk_cert", kind: "row" as const, text: "御社で役立つ資格を取得しました。", factIds: [] }] }]
           : []),
