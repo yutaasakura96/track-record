@@ -7,11 +7,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import PizZip from "pizzip";
 import { extractText, getMeta } from "unpdf";
+import { env } from "cloudflare:test";
+import { eq } from "drizzle-orm";
 import { harness, settle, stubModel, type Client, type SeededUser, type StubModel } from "./helpers/harness";
 import { EMPLOYER_FIXTURE, PROFILE_FIXTURE, ROLE_FIXTURE, seedAllowedUser, uploadForm } from "./helpers/seed";
 import type { CandidateFact } from "~/model/types";
 import { tokyoToday } from "~/render/rirekisho";
 import type { RenderContent } from "~/shared/render-content";
+import { createDb } from "~/server/db/client";
+import { renderVersions, renders } from "~/server/db/schema";
+import type { Bindings } from "~/server/env";
 
 const USABLE: CandidateFact = {
   claim: "Cut the nightly settlement run from 6 hours to 90 minutes",
@@ -40,7 +45,7 @@ async function seedRecord() {
   await settle();
   const { items } = await client.json<{ items: { id: string }[] }>("/api/facts");
   await client.patch(`/api/facts/${items[0]!.id}`, { employerId: employer.id });
-  return { factId: items[0]!.id };
+  return { factId: items[0]!.id, employerId: employer.id };
 }
 
 async function accepted(ref: string, content: RenderContent) {
@@ -51,8 +56,32 @@ async function accepted(ref: string, content: RenderContent) {
   expect(response.status).toBe(200);
 }
 
-/** A 職務経歴書 whose 職務経歴 group opens on the employer's name alone, as the register now asks. */
-const shokumu = (factId: string, opener = "株式会社アオゾラ物流"): RenderContent => ({
+/** A 職務経歴書 laid out from the record (`docs/specs/shokumu-template.md`): the model writes the text, keyed per employer. */
+const shokumu = (factId: string, employerId: string): RenderContent => ({
+  sections: [
+    { key: "summary", heading: "経歴要約", blocks: [{ id: "blk_1", kind: "paragraph", text: "物流システムのバックエンド開発に携わってきました。", factIds: [factId] }] },
+    {
+      key: "skills",
+      heading: "活かせるスキル・経験",
+      blocks: [
+        { id: "blk_2", kind: "row", text: "バッチ処理の改善", factIds: [] },
+        { id: "blk_3", kind: "paragraph", text: "Airflowによる夜間バッチの設計と短縮。", factIds: [factId] },
+      ],
+    },
+    {
+      key: `employer:${employerId}`,
+      heading: "株式会社アオゾラ物流",
+      blocks: [
+        { id: "blk_4", kind: "paragraph", text: "精算基盤のバックエンド開発を担当。", factIds: [factId] },
+        { id: "blk_5", kind: "bullet", text: "夜間の精算処理を6時間から90分に短縮", factIds: [factId] },
+      ],
+    },
+    { key: "self_pr", heading: "自己PR", blocks: [{ id: "blk_6", kind: "paragraph", text: "数値で確かめられる改善を続けてきました。", factIds: [factId] }] },
+  ],
+});
+
+/** A 職務経歴書 as the register wrote it before the layout: one `experience` section, its group opened by the employer's name. */
+const legacyShokumu = (factId: string, opener: string): RenderContent => ({
   sections: [
     { key: "summary", heading: "経歴要約", blocks: [{ id: "blk_1", kind: "paragraph", text: "物流システムのバックエンド開発に携わってきました。", factIds: [factId] }] },
     {
@@ -69,6 +98,13 @@ const shokumu = (factId: string, opener = "株式会社アオゾラ物流"): Ren
     { key: "self_pr", heading: "自己PR", blocks: [{ id: "blk_7", kind: "paragraph", text: "数値で確かめられる改善を続けてきました。", factIds: [factId] }] },
   ],
 });
+
+/** Replaces the current 職務経歴書 version's content, as a version stored before the layout holds it. */
+async function storeAsLegacy(content: RenderContent) {
+  const db = createDb((env as unknown as Bindings).DATABASE_URL);
+  const [render] = await db.select({ versionId: renders.currentVersionId }).from(renders).where(eq(renders.kind, "shokumu_keirekisho"));
+  await db.update(renderVersions).set({ content }).where(eq(renderVersions.id, render!.versionId!));
+}
 
 const rirekisho = (factId: string): RenderContent => ({
   sections: [
@@ -88,8 +124,8 @@ const encoded = (name: string) => encodeURIComponent(name);
 
 describe("the 職務経歴書's PDF", () => {
   it("is the default download: a PDF named in Japanese, with an ASCII name beside it and its properties set", async () => {
-    const { factId } = await seedRecord();
-    await accepted("shokumu_keirekisho", shokumu(factId));
+    const { factId, employerId } = await seedRecord();
+    await accepted("shokumu_keirekisho", shokumu(factId, employerId));
 
     const response = await client.get("/api/renders/shokumu_keirekisho/download?format=pdf");
     expect(response.status).toBe(200);
@@ -106,8 +142,8 @@ describe("the 職務経歴書's PDF", () => {
   });
 
   it("holds the document's text, selectable and in reading order, with each employer's header from the record", async () => {
-    const { factId } = await seedRecord();
-    await accepted("shokumu_keirekisho", shokumu(factId));
+    const { factId, employerId } = await seedRecord();
+    await accepted("shokumu_keirekisho", shokumu(factId, employerId));
     const text = await pdfText(await (await client.get("/api/renders/shokumu_keirekisho/download?format=pdf")).arrayBuffer());
 
     const [year, month, day] = tokyoToday().split("-").map(Number);
@@ -116,12 +152,21 @@ describe("the 職務経歴書's PDF", () => {
       `${year}年${month}月${day}日現在`,
       "青木陽介",
       "経歴要約",
+      "活かせるスキル・経験",
+      // The skills table: the label cell, then its description.
+      "バッチ処理の改善",
+      "Airflowによる夜間バッチの設計と短縮。",
       "職務経歴",
       // 会社名, then its 雇用形態, then the period set at the right margin.
       "株式会社アオゾラ物流派遣社員2022年4月～2024年9月",
       "バックエンドエンジニア（2022年4月～2023年9月）、テックリード（2023年10月～2024年9月）",
+      // From the record, not the model.
       "事業内容：中堅の国内向け物流事業者。",
+      "資本金：5000万円従業員数：320名",
+      "精算基盤のバックエンド開発を担当。",
+      "主な実績：",
       "夜間の精算処理を6時間から90分に短縮",
+      // Computed from the technologies of the facts the block cites.
       "技術スタック：Airflow",
       "自己PR",
     ];
@@ -134,16 +179,17 @@ describe("the 職務経歴書's PDF", () => {
   });
 
   it("prints a version written before the change, whose opener carries its own period, under the record's header", async () => {
-    const { factId } = await seedRecord();
-    await accepted("shokumu_keirekisho", shokumu(factId, "株式会社アオゾラ物流（2022年4月〜2024年9月）　システムエンジニア"));
+    const { factId, employerId } = await seedRecord();
+    await accepted("shokumu_keirekisho", shokumu(factId, employerId));
+    await storeAsLegacy(legacyShokumu(factId, "株式会社アオゾラ物流（2022年4月〜2024年9月）　システムエンジニア"));
     const text = await pdfText(await (await client.get("/api/renders/shokumu_keirekisho/download?format=pdf")).arrayBuffer());
     expect(text).toContain("株式会社アオゾラ物流派遣社員2022年4月～2024年9月");
     expect(text).not.toContain("システムエンジニア");
   });
 
   it("refuses a character its face cannot draw, naming it and where it is, and leaves the Word file", async () => {
-    const { factId } = await seedRecord();
-    const content = shokumu(factId);
+    const { factId, employerId } = await seedRecord();
+    const content = shokumu(factId, employerId);
     content.sections[0]!.blocks[0]!.text = "物流システムの開発に携わってきました🚚";
     await accepted("shokumu_keirekisho", content);
 
@@ -158,8 +204,8 @@ describe("the 職務経歴書's PDF", () => {
 
 describe("the 職務経歴書's Word file", () => {
   it("names one Japanese face for every script, marks the text ja-JP, and names Times New Roman nowhere", async () => {
-    const { factId } = await seedRecord();
-    await accepted("shokumu_keirekisho", shokumu(factId));
+    const { factId, employerId } = await seedRecord();
+    await accepted("shokumu_keirekisho", shokumu(factId, employerId));
     const response = await client.get("/api/renders/shokumu_keirekisho/download?format=docx");
     expect(response.status).toBe(200);
     expect(response.headers.get("content-disposition")).toContain(`filename*=UTF-8''${encoded(`職務経歴書_青木陽介_${today()}.docx`)}`);
@@ -181,14 +227,18 @@ describe("the 職務経歴書's Word file", () => {
     expect(document).toMatch(/<w:pBdr><w:bottom [^>]*w:val="single"[^>]*w:color="000000"/);
     // The employer's header: the name in bold, then a tab to the period at the right margin.
     expect(document).toMatch(/<w:tab w:val="right" w:pos="9638"\/>/);
+    // The skills are a two-column table, the label cell shaded.
+    expect(document).toMatch(/<w:tbl>[\s\S]*?<w:shd [^>]*w:fill="F2F2F2"[\s\S]*?<w:t[^>]*>バッチ処理の改善<\/w:t>[\s\S]*?<w:t[^>]*>Airflowによる夜間バッチの設計と短縮。<\/w:t>[\s\S]*?<\/w:tbl>/);
     expect(document).toMatch(/<w:b\/>[\s\S]*?<w:t[^>]*>株式会社アオゾラ物流<\/w:t>[\s\S]*?<w:t[^>]*>　派遣社員<\/w:t>[\s\S]*?<w:tab\/><w:t[^>]*>2022年4月～2024年9月<\/w:t>/);
   });
 
   it("reads the same in Markdown", async () => {
-    const { factId } = await seedRecord();
-    await accepted("shokumu_keirekisho", shokumu(factId));
+    const { factId, employerId } = await seedRecord();
+    await accepted("shokumu_keirekisho", shokumu(factId, employerId));
     const markdown = await (await client.get("/api/renders/shokumu_keirekisho/download?format=md")).text();
     expect(markdown).toContain("### 株式会社アオゾラ物流（派遣社員）　2022年4月～2024年9月");
+    expect(markdown).toContain("| **バッチ処理の改善** | Airflowによる夜間バッチの設計と短縮。 |");
+    expect(markdown).toContain("資本金：5000万円　従業員数：320名");
     expect(markdown).toMatch(/\d{4}年\d{1,2}月\d{1,2}日現在/);
   });
 });

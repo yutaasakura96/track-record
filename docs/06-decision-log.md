@@ -8495,3 +8495,38 @@ part of this.
   and `tests/client/overview.test.tsx` cover the note and its absence.
 - **Revisit if:** a second MCP client that is not Claude is supported, or the origin should follow a
   version into its history.
+
+### [2026-12-09] The 職務経歴書 is laid out from the record; the model writes text only
+
+- **Context:** the 2026-11-14 review of every render (#177) found the 職務経歴書 unsendable as a
+  document: one employer with 20 bullets, a 4–6 page file, no skills matrix, and 事業内容, 資本金 and
+  技術スタック copied or listed by the model inside one `experience` section. The English résumé had
+  already moved to a record-driven layout (#125); the 職務経歴書 had not. The owner's hand-made
+  職務経歴書 reads better mainly for its structure: a skills table, and a short description of each
+  job before its outcomes.
+- **Decision:** a 職務経歴書 is written as the résumé is, one section per employer keyed
+  `employer:<id>`, and one per project filed under an employer keyed `project:<id>`. Each holds one
+  paragraph (what the author did there) and the outcome bullets. Header, roles, 事業内容 and
+  資本金・従業員数 are printed from the record when the file is built (`assembleJapanese`). Design:
+  `docs/specs/shokumu-template.md`.
+- **Decision:** 技術スタック is computed at settle time from the technologies of the facts each
+  employer's blocks cite: most-cited first, folded by `skillKey`, at most 12, with formats, protocols
+  and status codes removed. When the author has curated their skills, only curated skills are
+  listed, because a restricted fact can tag a client's own system as a technology. The row is stored
+  on the version, so the review, the view and the file agree.
+- **Decision:** a per-employer bullet budget, 4–6 / 2–4 / 1–2 by position and age, printed into the
+  prompt and enforced in shaping. Over budget keeps the bullets written first. Page caps were
+  rejected: tailoring per application decides what is sent, and the owner's own documents run long.
+- **Decision:** the skills section prints as a two-column table (label | description) in the
+  `.docx`, the PDF and the Markdown. The screen shows it as labelled rows for now.
+- **Decision:** the register adds screening rules: no account of the author's own mistakes or
+  postmortems (the career stories carry those), one bullet per piece of work, Japanese terms where
+  Japanese has them, and no formats or protocols as skills.
+- **Decision:** a generation or `save_render` that still returns the v1 `experience` section is
+  refused, not repaired. A stored v1 version keeps rendering through the v1 path.
+- **Verified:** `tests/shokumu-layout.test.ts` (shaping, budget, 技術スタック, assembly),
+  `tests/japanese-download.test.ts` (PDF reading order with the record rows and the table, the Word
+  table, Markdown, and a v1 version still downloading). The stored real 職務経歴書, converted to the
+  new shape, renders in four pages where it had run to five or six.
+- **Revisit if:** the 職務経歴書 becomes tailorable per application (#177 layout item 3), or the
+  screen should draw the skills table as a table.

@@ -135,6 +135,9 @@ const content = (text: string, key = "experience", heading = "Experience", cites
   sections: [{ key, heading, blocks: [{ id: "blk_1", kind: "bullet", text, factIds: [cites] }] }],
 });
 
+/** A 職務経歴書's bullet, under the employer it belongs to (`docs/specs/shokumu-template.md`). */
+const shokumuContent = (text: string): RenderContent => content(text, `employer:${employerId}`, EMPLOYER_FIXTURE.nameJa);
+
 /** A résumé's bullet, under the job it belongs to (issue #107). */
 const resumeContent = (text: string): RenderContent => content(text, `employer:${employerId}`, EMPLOYER_FIXTURE.nameLatin);
 
@@ -185,7 +188,7 @@ describe("choosing the documents for a job", () => {
 
   it("holds several at once, and the list says they are not sent yet", async () => {
     await accept("rirekisho", content("海事システムの保守経験を活かしたい。", "motivation", "志望の動機"));
-    await accept("shokumu_keirekisho", content("夜間バッチを6時間から90分に短縮。"));
+    await accept("shokumu_keirekisho", shokumuContent("夜間バッチを6時間から90分に短縮。"));
     const made = await add();
 
     vi.setSystemTime(dayAfter(2));
@@ -252,7 +255,7 @@ describe("choosing the documents for a job", () => {
 
   it("takes a document off without touching the document, and unticking does the same", async () => {
     await accept("english_resume", resumeContent("Cut the nightly run to 90 minutes."));
-    await accept("shokumu_keirekisho", content("夜間バッチを短縮。"));
+    await accept("shokumu_keirekisho", shokumuContent("夜間バッチを短縮。"));
     const made = await add();
     await choose(made.id, ["english_resume", "shokumu_keirekisho"]);
 
@@ -356,7 +359,7 @@ describe("a tailored résumé made from the application", () => {
 describe("moving to Applied", () => {
   it("freezes every document on the application as sent, with that day's date, and says which", async () => {
     await accept("rirekisho", content("海事システムの保守経験を活かしたい。", "motivation", "志望の動機"));
-    await accept("shokumu_keirekisho", content("夜間バッチを6時間から90分に短縮。"));
+    await accept("shokumu_keirekisho", shokumuContent("夜間バッチを6時間から90分に短縮。"));
     const made = await add();
     await choose(made.id, ["rirekisho", "shokumu_keirekisho"]);
 
@@ -653,7 +656,7 @@ describe("moving back, and undoing", () => {
   it("freezes a newly attached document when Undo restores Applied", async () => {
     const { made, after } = await applied();
     await move(made.id, "not_applied");
-    await accept("shokumu_keirekisho", content("夜間バッチを短縮。"));
+    await accept("shokumu_keirekisho", shokumuContent("夜間バッチを短縮。"));
     await choose(made.id, ["english_resume", "shokumu_keirekisho"]);
 
     vi.setSystemTime(dayAfter(2));
@@ -677,7 +680,7 @@ describe("moving back, and undoing", () => {
     const { made } = await applied();
     const passed = (await (await move(made.id, "resume_passed")).json()) as Detail;
     await move(made.id, "not_applied");
-    await accept("shokumu_keirekisho", content("夜間バッチを短縮。"));
+    await accept("shokumu_keirekisho", shokumuContent("夜間バッチを短縮。"));
     await choose(made.id, ["english_resume", "shokumu_keirekisho"]);
 
     vi.setSystemTime(dayAfter(2));
@@ -751,7 +754,7 @@ describe("moving back, and undoing", () => {
   });
 
   it("undoes the move after its date was corrected, and leaves a copy recorded by hand", async () => {
-    await accept("shokumu_keirekisho", content("夜間バッチを短縮。"));
+    await accept("shokumu_keirekisho", shokumuContent("夜間バッチを短縮。"));
     const { made, before } = await applied();
     await client.patch(`/api/applications/${made.id}/steps/applied`, { date: dateAfter(-2) });
     await record(made.id, ["shokumu_keirekisho"]);
@@ -801,7 +804,7 @@ describe("recording another sent copy", () => {
   });
 
   it("takes a document that was not on the application, and a tailored résumé made after Applied", async () => {
-    await accept("shokumu_keirekisho", content("夜間バッチを短縮。"));
+    await accept("shokumu_keirekisho", shokumuContent("夜間バッチを短縮。"));
     const made = await add();
     await move(made.id, "applied");
     expect((await read(made.id)).documents).toEqual([]);
@@ -835,7 +838,7 @@ describe("recording another sent copy", () => {
   });
 
   it("puts a document that was not on the application on once when it is recorded in concurrent requests", async () => {
-    await accept("shokumu_keirekisho", content("夜間バッチを短縮。"));
+    await accept("shokumu_keirekisho", shokumuContent("夜間バッチを短縮。"));
     const made = await add();
     await move(made.id, "applied");
 

@@ -29,9 +29,15 @@ import {
   LineRuleType,
   Packer,
   Paragraph,
+  ShadingType,
   Tab,
   TabStopType,
+  Table,
+  TableCell,
+  TableRow,
   TextRun,
+  VerticalAlign,
+  WidthType,
   type IParagraphOptions,
   type IRunOptions,
 } from "docx";
@@ -76,6 +82,12 @@ export const JA_RULE = { size: 6, space: 1 };
 /** The list mark and its indent, in twips: a ・ hanging one character. */
 export const JA_BULLET = { mark: "・", left: 420, hanging: 210 };
 
+/**
+ * The skills table: the label column's width in twips, the cell padding, and
+ * the label cell's grey, as the owner's hand-made 職務経歴書 sets it.
+ */
+export const JA_TABLE = { labelWidth: 2600, padding: 100, shade: "F2F2F2", border: 4 };
+
 /** A row's label, bolded: 「事業内容：」, 「技術スタック：」. Up to the first full-width colon, and short. */
 export function rowLabel(text: string): { label: string; rest: string } | null {
   const at = text.indexOf("：");
@@ -96,7 +108,7 @@ const spacing = (halfPoints: number, space: { before: number; after: number }) =
 });
 
 export async function japaneseDocx(doc: JapaneseDocument, identity: RenderIdentity): Promise<Uint8Array> {
-  const children: Paragraph[] = [
+  const children: (Paragraph | Table)[] = [
     new Paragraph({
       alignment: AlignmentType.CENTER,
       spacing: spacing(JA_SIZE.title, JA_SPACE.title),
@@ -178,8 +190,45 @@ export async function japaneseDocx(doc: JapaneseDocument, identity: RenderIdenti
   return withJapaneseFontTable(new Uint8Array(await Packer.toBuffer(document)));
 }
 
-function paragraphsFor(block: JapaneseBlock, next: JapaneseBlock | undefined): Paragraph[] {
+function skillsTableFor(block: Extract<JapaneseBlock, { kind: "table" }>): Table {
   const body = JA_SIZE.body;
+  const border = { style: BorderStyle.SINGLE, size: JA_TABLE.border, color: "000000" };
+  const borders = { top: border, bottom: border, left: border, right: border };
+  const margins = { top: JA_TABLE.padding, bottom: JA_TABLE.padding, left: JA_TABLE.padding, right: JA_TABLE.padding };
+  const cellText = (text: string, bold: boolean) =>
+    text.split("\n").map((line) => new Paragraph({ spacing: spacing(body, { before: 0, after: 0 }), children: [run(line, body, { bold })] }));
+  return new Table({
+    width: { size: JA_TEXT_WIDTH, type: WidthType.DXA },
+    columnWidths: [JA_TABLE.labelWidth, JA_TEXT_WIDTH - JA_TABLE.labelWidth],
+    rows: block.rows.map(
+      (row) =>
+        new TableRow({
+          cantSplit: true,
+          children: [
+            new TableCell({
+              width: { size: JA_TABLE.labelWidth, type: WidthType.DXA },
+              borders,
+              margins,
+              verticalAlign: VerticalAlign.TOP,
+              shading: { type: ShadingType.CLEAR, color: "auto", fill: JA_TABLE.shade },
+              children: cellText(row.label, true),
+            }),
+            new TableCell({
+              width: { size: JA_TEXT_WIDTH - JA_TABLE.labelWidth, type: WidthType.DXA },
+              borders,
+              margins,
+              verticalAlign: VerticalAlign.TOP,
+              children: cellText(row.text, false),
+            }),
+          ],
+        }),
+    ),
+  });
+}
+
+function paragraphsFor(block: JapaneseBlock, next: JapaneseBlock | undefined): (Paragraph | Table)[] {
+  const body = JA_SIZE.body;
+  if (block.kind === "table") return [skillsTableFor(block)];
   if (block.kind === "employer") {
     const header = new Paragraph({
       keepNext: true,

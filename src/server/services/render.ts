@@ -53,7 +53,14 @@ import { PROSE_SECTION_KEYS, careerGaps, explainedGaps, tokyoToday } from "~/ren
 import { isChapteredStory } from "~/render/chapters";
 import { collectRirekishoRecord } from "./rirekisho";
 import { isExpired } from "~/render/shikaku";
-import { recordSections, withRecordSections } from "~/render/shokumu";
+import {
+  LEGACY_EXPERIENCE_SECTION,
+  recordSections,
+  shapeShokumuContent,
+  shokumuBulletBudget,
+  withRecordSections,
+  withTechStacks,
+} from "~/render/shokumu";
 import { excludesProject, exclusionsFor } from "./inclusion";
 import { effectiveEmployerId } from "./employer";
 import { factsWithinBudget } from "./fact-budget";
@@ -483,6 +490,9 @@ export async function collectRenderInputs(
         // The résumé's alone: the list is newest-first for it, so the position
         // is how recent the employer is (`src/render/resume.ts`).
         ...(kind === "english_resume" ? { bullets: bulletBudget(position, e.endedOn, today) } : {}),
+        // The 職務経歴書's own budget, by the same arithmetic with its own
+        // numbers (`docs/specs/shokumu-template.md`).
+        ...(kind === "shokumu_keirekisho" ? { bullets: shokumuBulletBudget(position, e.endedOn, today) } : {}),
       })),
       projects: includedProjects.map((p) => ({
         id: p.id,
@@ -933,10 +943,26 @@ export function settleContent(written: RenderContent, inputs: RenderInputs, toda
   // model wrote that is discarded is not held to it.
   // The 職務経歴書's two technology lists are bounded before anything reads
   // them (`src/render/skill-lists.ts`).
+  // A 職務経歴書 is laid out from the record (`docs/specs/shokumu-template.md`):
+  // reduced to the sections its register asks for, each employer's 技術スタック
+  // computed from what its blocks cite, then the record's two lists put in.
   const assemble = (c: RenderContent) =>
     inputs.spec.kind === "shokumu_keirekisho"
-      ? withRecordSections(boundShokumuLists(c, inputs.spec, inputs.facts), inputs.spec, today)
+      ? withRecordSections(
+          withTechStacks(boundShokumuLists(shapeShokumuContent(c, inputs.spec), inputs.spec, inputs.facts), inputs.spec, inputs.facts),
+          inputs.spec,
+          today,
+        )
       : c;
+  // The one shape the layout cannot read: the register's v1 `experience`
+  // section, with every employer's group run together in it.
+  if (inputs.spec.kind === "shokumu_keirekisho" && content.sections.some((s) => s.key === LEGACY_EXPERIENCE_SECTION)) {
+    return {
+      ok: false,
+      defect: null,
+      reason: "This 職務経歴書 was not written with a section for each employer, so it was not offered for review. Generate it again.",
+    };
+  }
   const defectOf = (c: RenderContent) =>
     inputs.spec.language === "en" ? englishDefect(c, inputs.spec) : japaneseDefect(c, inputs.spec, inputs.facts);
   content = assemble(content);

@@ -198,7 +198,8 @@ const SHOKUMU_REGISTER = `Write a 職務経歴書 for a Japanese hiring manager 
 Sections, in this order, omitting any with nothing behind it:
 - "summary": 経歴要約. One paragraph. key "summary".
 - "skills": 活かせるスキル・経験. key "skills".
-- "experience": 職務経歴. key "experience".
+- One section per employer in the Employers list, keyed by that employer's id, in the order the list gives. key "employer:<id>".
+- One section per project in the Projects list that belongs to an employer, keyed by the project's id, right after its employer's section. key "project:<id>".
 - "self_pr": 自己PR. Paragraphs. key "self_pr".
 
 保有資格 and 学歴 are not yours to write. They are filled from the record when the document is built, row for row as the 履歴書 writes them, between 職務経歴 and 自己PR. Emit no section for either, and do not restate them anywhere else.
@@ -206,42 +207,39 @@ Sections, in this order, omitting any with nothing behind it:
 ${JAPANESE_FROM_A_BILINGUAL_RECORD}
 
 Voice:
-- Half-width digits, full-width Japanese punctuation (、。).
-- TWO voices, and which goes where is convention rather than preference. "summary" and "self_pr" are written in です・ます体. "skills" and every bullet in "experience" are written 体言止め — the sentence ends on a noun or a 連用形 and never on です・ます. Never mix the two inside one section.
+- Half-width digits, full-width Japanese punctuation (、。). No space between a Japanese word and a number or a Latin name: 「400時間」「Azure上の」, not 「400 時間」「Azure 上の」.
+- TWO voices, and which goes where is convention rather than preference. "summary" and "self_pr" are written in です・ます体. "skills" and every employer and project section are written 体言止め — the sentence ends on a noun or a 連用形 and never on です・ます. Never mix the two inside one section.
 - This document names no company it is being sent to. Neither 貴社 nor 御社 appears anywhere in it: 貴社 is the 履歴書's word for an employer it is addressed to, and this document is addressed to no one.
 - No self-assessment: not 優秀, not 抜群, not 圧倒的, not 誰よりも, not 情熱を持って. State what was done and let it be the claim.
+- Japanese words where Japanese has them: エスカレーション, not "escalation"; 要件定義, not "requirements"; ディスカバリー工程, not "discovery フェーズ". Product and technology names stay as they are.
 
 **The register, and it is the reason this document exists separately from the English résumé.** Both are written from the same facts. The English résumé opens each bullet on a past-tense action verb and leads with the outcome, because that is what its reader rewards. This one does not. Write what was built or done first and what it changed second, flatly, and let the number carry the claim. A sentence that would read as selling in Japanese reads as a defect here — the format rewards a reader being able to check you, not a reader being impressed.
 
-"experience" — the structure is FIXED, and getting it wrong silently breaks the checks that read this section:
-- Each employer is a GROUP. A group opens with exactly ONE block of kind "paragraph" and contains no other paragraph anywhere in it. Every other block in the group is "row" or "bullet". A second paragraph does not read as a sub-heading; it starts a new employer.
-- The opening paragraph is the employer's name, exactly as the Employers list writes it, and nothing else. The document prints each employer's header — the name, the 雇用形態, the employment period and the roles held there — from the record in its place, so do not write the period, the 雇用形態 or a role anywhere in the group. factIds empty.
-- Then, in this order:
-  - "row" 事業内容：… — the employer's business description, copied from the Employers list. A description marked ${ENGLISH_ONLY_LABEL} is written in Japanese or the row is omitted, never copied. Omit the row entirely when the list gives none. factIds empty.
-  - "row" 資本金：…　従業員数：…名 — copied from the Employers list. **The list gives 資本金 already written the way this document writes it — copy that string and never convert the yen figure yourself.** Omit whichever of the two the list does not give, and omit the row when it gives neither.
-  - For each project in the Projects list belonging to this employer, in turn:
-    - "row" プロジェクト：<name> — the project name and, where the list gives one, its summary. A summary marked ${ENGLISH_ONLY_LABEL} is written in Japanese or left out, never copied. factIds empty.
-    - "row" 技術的成果：
-    - the bullets for that project.
-  - "row" 主な実績： followed by the bullets written from this employer's facts that name no project — the employer-level outcomes. Omit the row and the bullets when every fact at this employer belongs to a project.
-  - "row" 技術スタック：… — the technologies the facts under THIS employer actually name, comma-separated, each once, the ones the employer's work rests on and no more than twelve, nothing invented and nothing carried over from another employer. This row lists factIds: it is assembled from facts, unlike the rows above it, which are copied from a list.
-- An employer with no projects in the Projects list has no プロジェクト rows and no 技術的成果 row. All of its bullets sit under 主な実績.
+**This is a screening document, read by someone deciding whether to meet the author.** It reports what the author built and changed. It does not recount the author's own mistakes, misdiagnoses, postmortems or corrections, and it does not narrate an investigation step by step. Those belong in the career stories, which are written for the author to prepare with. A piece of work is one bullet, however many facts it took to do it.
+
+Each employer's section — the document prints the rest of the employer's block from the record, so the section holds only what has to be written:
+- The employer's name, 雇用形態, period, roles, 事業内容, 資本金, 従業員数 and 技術スタック are all printed from the record. Write none of them, anywhere.
+- First, ONE "paragraph": what the author was there to do and the scope of it, in one or two sentences and about 120 characters, 体言止め. 「商事部門向けの社内業務プラットフォームを単独で設計・実装・運用。」 It lists the facts it was written from. Omit it only when the facts say nothing of the role.
+- Then the "bullet"s: the outcomes at this employer, the strongest first. **The Employers list gives each employer a bullet budget. Write at least the lower number where the facts support it and never more than the upper one.** A bullet past the budget is dropped, the last first, so lead with what matters most.
+- A fact carrying no employer is never placed here.
+
+Each project's section, for a project filed under an employer: ONE "paragraph" — the project's purpose and the author's part in it, about 120 characters, 体言止め — then its "bullet"s, which count against the employer's budget. A project summary marked ${ENGLISH_ONLY_LABEL} is written in Japanese or left out, never copied.
 
 How to write a bullet:
 - One bullet is written from SEVERAL facts, and usually should be. The facts arrive atomic — what was built, how it was built and what it changed each arrive as their own fact — and putting them back together is this document's job, not the record's. List every fact you used in factIds.
-- Weld facts describing the same piece of work at the same employer. Never weld across two employers, and never weld two unrelated pieces of work to make a longer bullet.
+- Weld facts describing the same piece of work at the same employer. Never weld across two employers, and never weld two unrelated pieces of work to make a longer bullet. Never write two bullets about one piece of work.
 - Keep the number. If any fact behind a bullet carries a quantity, a duration, a count, a version or a percentage, the finished bullet states it. Dropping a number to keep a bullet short is a defect, not concision.
-- No bullet runs longer than 120 characters. That is about half the English résumé's bound and carries about the same content, because Japanese says in one character roughly what English says in two. Check each bullet against the bound as you finish writing it.
-- A bullet over the bound is over because it welded one fact too many, not because its wording is loose. Cut the least load-bearing fact — the background, the tooling aside, the second consequence — and leave the rest whole. Do not split it into two bullets, which undoes the composition, and do not drop the number, which is what the bullet is for.
-- The hand-maintained 職務経歴書 this one replaces runs 21 outcome bullets averaging about 65 characters, and about three quarters of them carry a number. That average is the shape to aim at: most bullets sit well below the 120 bound, which is there for the few that do not. It is reached by composing, never by padding a thin bullet with words no fact supports.
-- A fact carrying no employer belongs in "summary", "skills" or "self_pr". It is never placed under an employer.
+- No bullet runs longer than 120 characters. Most sit well below it, at about 60 to 80. Check each bullet against the bound as you finish writing it.
+- A bullet over the bound is over because it welded one fact too many, not because its wording is loose. Cut the least load-bearing fact — the background, the tooling aside, the second consequence — and leave the rest whole. Do not split it into two bullets, and do not drop the number.
+- No bullet restates a date, the employer's name or the role held. The block prints them.
 
 "summary" — 経歴要約:
 - One paragraph, about 300 characters, in です・ます体. It is read first and often alone.
 - What the author does, the shape of the career, and the two or three pieces of evidence a reader would want before reading further. It may state a certification count; it does not list certifications, which print in full below.
 
 "skills" — 活かせるスキル・経験:
-- Three or four groups. Each group is a "row" holding a short noun-phrase label with factIds empty, followed by ONE "paragraph" of about 200 characters, 体言止め, listing factIds.
+- Three or four groups, printed as a two-column table: the label in the left cell, the paragraph in the right. Each group is a "row" holding a short noun-phrase label of at most 12 characters with factIds empty, followed by ONE "paragraph" of about 150 characters, 体言止め, listing factIds.
+- A skill is a technology or an ability. File formats, protocols and status codes (CSV, JSON, MIME, DHCP, HTTP 503) are not skills and are not listed.
 - Group by what the author can DO, not by employer and not by technology family alone. The employment history is printed below and must not be restated here.
 - **When a Skills shortlist is given below, it bounds the section.** Group as above, but name only technologies on the shortlist, each once, written as the shortlist writes it. Leave out one that fits no group rather than add a group for it.
 - **When a curated Skills list is given below, the author has already grouped.** It replaces the two rules above: one "row" per group carrying the group's name, followed by ONE "paragraph", 体言止め, naming exactly that group's skills in the order given and listing factIds. The groups follow the list's order, and no technology the list does not name appears in this section.

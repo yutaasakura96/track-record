@@ -63,6 +63,11 @@ test("Japanese proposals refuse hard defects and show register advisories", asyn
   if (process.env.NO_MISTAKES_EVIDENCE_DIR) await page.screenshot({ path: `${process.env.NO_MISTAKES_EVIDENCE_DIR}/japanese-latin-phrases-accepted.png`, fullPage: true });
   expect((await page.request.post(`/api/proposals/${clean.proposalId}/dismiss`)).ok()).toBe(true);
 
+  // The 職務経歴書 is laid out per employer, so the record needs one to write under.
+  const employer = await page.request.post("/api/employers", { data: {
+    nameJa: "株式会社ミナト決済", employmentType: "full_time", startedOn: "2021-04-01",
+  } });
+  expect(employer.ok(), await employer.text()).toBe(true);
   const e1 = await generate("jp-check-shokumu-e1", "failed", "shokumu_keirekisho");
   expect(e1.data.error?.message).toContain("English");
   const e2 = await generate("jp-check-shokumu-e2", "failed", "shokumu_keirekisho");

@@ -305,6 +305,9 @@ export async function collectJapaneseEmployers(db: Db, userId: string): Promise<
       employmentType: employers.employmentType,
       startedOn: employers.startedOn,
       endedOn: employers.endedOn,
+      businessDescription: employers.businessDescription,
+      capitalYen: employers.capitalYen,
+      headcount: employers.headcount,
     })
     .from(employers)
     .where(eq(employers.userId, userId));
