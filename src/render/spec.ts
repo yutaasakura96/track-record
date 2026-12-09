@@ -252,6 +252,25 @@ How to write a bullet:
 - No contact details, no portfolio link, no GitHub link. Those are the 履歴書's, and nothing in the record holds them.`;
 
 /**
+ * A 職務経歴書 made from an application (`docs/06`, 2026-12-09): the main
+ * register, every rule of it, and a closing part that says what tailoring may
+ * change and what it may not. Unlike the tailored 履歴書 nothing here is a
+ * draft: a 職務経歴書 has no cell the record cannot fill, so tailoring only
+ * chooses and orders. The posting, the position and the requirements arrive in
+ * the prompt's tailoring block (`src/model/generate.ts`).
+ */
+const TAILORED_SHOKUMU_REGISTER = `${SHOKUMU_REGISTER}
+
+**This 職務経歴書 is sent with an application for one job.** Every rule above still holds; this part says only what the job changes. Tailoring chooses and orders. It never adds.
+- Every employer in the Employers list keeps its section, in the list's order, and the record still prints its name, period and roles. Do not leave an employer out because its work bears little on this job: give it its paragraph and the bullets the facts support, down to the lower number of its budget.
+- Within each employer's budget, choose the bullets that bear most on this job and put them first. Where the facts support more bullets than the budget allows, the ones left out are the ones with least bearing on this job. The budget is the same as for the main document; tailoring does not raise it.
+- "summary" is written toward this role: the shape of the career as this job would read it, and the evidence it would want first.
+- "skills": order the groups so the ones this job asks for come first. When a curated list is given, its groups and their skills are the author's and are kept as given; only the order of the groups may follow the job. A group the job does not ask for is still printed.
+- "self_pr" argues for this job from the facts: the through-line that leads to this role, and what the author wants to do next as it bears on the role.
+- Do not claim a skill, a technology, a number or an experience because the job asks for it. A requirement the facts do not support is left unaddressed, not answered. Use the posting's own word for a skill only where a fact supports that skill.
+- Never name the company this is sent to, and still write neither 貴社 nor 御社: the document is enclosed with the application and is addressed to no one. Do not quote the posting or restate it back to its reader.`;
+
+/**
  * The shared half of both story registers.
  *
  * Both stories are the same document in two languages — same chapters, same
@@ -349,10 +368,12 @@ Register:
  * The register a tailored document of a kind is written in, where it is not
  * the main document's own. The tailored résumé shares the main résumé's and
  * is steered by the prompt's tailoring block alone; the 履歴書's main register
- * forbids the one thing its tailored form is for.
+ * forbids the one thing its tailored form is for; the 職務経歴書's adds what a
+ * job may change, in the register's own section names.
  */
 export const TAILORED_REGISTER: Partial<Record<RenderKind, string>> = {
   rirekisho: TAILORED_RIREKISHO_REGISTER,
+  shokumu_keirekisho: TAILORED_SHOKUMU_REGISTER,
 };
 
 export const RENDER_DEFINITIONS: Record<RenderKind, RenderDefinition> = {

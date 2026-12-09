@@ -852,6 +852,9 @@ live rows.
   From Applied onward both may be recorded as sent. Choosing documents and putting a tailored 履歴書
   on lock the `applications` row first (`select … for update`, `src/server/routes/application-documents.ts`),
   so a main and a tailored 履歴書 chosen at the same moment resolve one after the other, never as a 500.
+- **One 職務経歴書 before Applied** (2026-12-09), by the same rule and the same two triggers:
+  migration 0041 replaces both guard functions with one that covers `rirekisho` and
+  `shokumu_keirekisho`, raising `application_one_rirekisho` or `application_one_shokumu` by kind.
 
 **`application_sent_copies`** — one row per document per time it was sent.
 

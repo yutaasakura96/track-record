@@ -20,6 +20,7 @@ import type { Db } from "~/server/db/client";
 import { applications, employers, factFlags, facts, projects, renders } from "~/server/db/schema";
 import { createApplication, createBody } from "~/server/routes/applications";
 import { addTailored } from "~/server/routes/application-documents";
+import { TAILORED_KINDS } from "~/shared/application-documents";
 import { saveCaptured, saveBody } from "~/server/routes/capture";
 import { applyGrades, SORT_BATCH } from "~/server/routes/facts";
 import { factOfFlag, requireFlag, storeExplanation } from "~/server/routes/flags";
@@ -49,7 +50,7 @@ const JOBS = {
     then:
       "Where these instructions say to call record_posting, show the author the company, position and " +
       "requirements you read instead, and when they confirm or correct them, call add_application with " +
-      "those and the posting's full text. Then tailor_document makes the résumé for it.",
+      "those and the posting's full text. Then tailor_document makes the résumé, 履歴書 or 職務経歴書 for it.",
   },
   capture: {
     instructions: CAPTURE_SYSTEM_PROMPT,
@@ -166,7 +167,7 @@ export function registerJobTools(server: McpServer, db: Db, userId: string) {
       guarded("add_application", async () => {
         const body = createBody.parse({ company, position, jobDescription: job_description, postingUrl: posting_url, requirements });
         const id = await createApplication(db, userId, body);
-        return ok({ application_id: id, next: "tailor_document makes a résumé or 履歴書 written toward it." });
+        return ok({ application_id: id, next: "tailor_document makes a résumé, 履歴書 or 職務経歴書 written toward it." });
       }),
   );
 
@@ -175,12 +176,12 @@ export function registerJobTools(server: McpServer, db: Db, userId: string) {
     {
       title: "Tailor a document to an application",
       description:
-        "Gives an application its own English résumé or 履歴書, written toward its posting, and puts it on " +
+        "Gives an application its own English résumé, 履歴書 or 職務経歴書, written toward its posting, and puts it on " +
         "the application. Generates nothing: pass the returned `document` to get_record, write it, and " +
         "save_render it. Asked again, it returns the one the application has.",
       inputSchema: {
         application_id: z.string(),
-        kind: z.enum(["english_resume", "rirekisho"]),
+        kind: z.enum(TAILORED_KINDS),
       },
     },
     ({ application_id, kind }) =>

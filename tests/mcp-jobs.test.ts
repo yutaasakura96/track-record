@@ -152,6 +152,28 @@ describe("a posting read into an application and a tailored résumé", () => {
     expect(await db.select().from(applications).where(eq(applications.userId, userId))).toEqual([]);
   });
 
+  it("tailors a 職務経歴書, which takes the main one's place and hands get_record its register", async () => {
+    const { application_id } = (
+      await call("add_application", { company: "Kestrel Freight K.K.", position: "Platform Engineer", job_description: POSTING })
+    ).json<{ application_id: string }>();
+
+    const tailored = await call("tailor_document", { application_id, kind: "shokumu_keirekisho" });
+    expect(tailored.isError).toBe(false);
+    const { document, created, replaced } = tailored.json<{ document: string; created: boolean; replaced: string[] }>();
+    expect(created).toBe(true);
+    expect(replaced).toEqual([]);
+
+    const detail = await client.json<{ documents: { ref: string; title: string }[] }>(`/api/applications/${application_id}`);
+    expect(detail.documents).toEqual([expect.objectContaining({ ref: document, title: "Tailored 職務経歴書 for Kestrel Freight K.K." })]);
+
+    const record = await call("get_record", { document });
+    expect(record.isError).toBe(false);
+    expect(record.text).toContain("This 職務経歴書 is sent with an application for one job.");
+
+    const refused = await call("tailor_document", { application_id, kind: "career_story_ja" });
+    expect(refused.isError).toBe(true);
+  });
+
   it("does not tailor another user's application", async () => {
     const other = app.as(await seedAllowedUser(SECOND_EMAIL));
     const theirs = (await (

@@ -2,10 +2,11 @@
  * An application's documents and its sent copies (`docs/07-api-design.md` §9c,
  * issue #71).
  *
- * Before Applied the owner chooses: a tailored résumé or a tailored 履歴書 made
+ * Before Applied the owner chooses: a tailored résumé, 履歴書 or 職務経歴書 made
  * from the job description, any of the main résumé, 履歴書 and 職務経歴書, or
- * several. An application sends one 履歴書, so before Applied the main and the
- * tailored one are never on it together (`docs/06`, 2026-10-26). From Applied
+ * several. An application sends one 履歴書 and one 職務経歴書, so before Applied
+ * the main and the tailored one of either are never on it together (`docs/06`,
+ * 2026-10-26 and 2026-12-09). From Applied
  * onward nothing is chosen any more, only recorded: `Record another sent copy`
  * freezes whatever is ticked, always, and compares nothing.
  *
@@ -26,7 +27,7 @@ import { ApiError, notFound, pathParam, validationFailed, violatesUnique } from 
 import { routes } from "../http/registry";
 import { newId } from "../http/ids";
 import { parseBody } from "../services/validate";
-import { documentTitle, freezeDocuments, liveCopies } from "../services/application-documents";
+import { documentTitle, freezeDocuments, heldKind, liveCopies } from "../services/application-documents";
 import { mainRender } from "../services/render-ref";
 import { photoResponse } from "../services/rirekisho";
 import { detail, requireApplication } from "./applications";
@@ -38,12 +39,15 @@ import type { SentPage } from "~/render/sent-page";
 import { readSheet } from "~/render/sheet";
 import { photoOf } from "~/render/rirekisho-photo";
 import {
-  MAIN_RIREKISHO_HELD,
+  MAIN_HELD,
+  ONE_PER_APPLICATION,
   SENDABLE_KINDS,
   SENDABLE_TITLE,
   TAILORED_KINDS,
+  isOnePerApplication,
   isSendableKind,
   isTailoredKind,
+  type OnePerApplicationKind,
   type TailoredKind,
 } from "~/shared/application-documents";
 import { RENDER_LANGUAGE, type RenderKind } from "~/shared/render-content";
@@ -73,8 +77,8 @@ export function registerApplicationDocumentRoutes(app: Hono<AppEnv>) {
    * Which of the main résumé, 履歴書 and 職務経歴書 this application uses: the
    * ticked ones, whole. A document left unticked is taken off; a tailored
    * document is not on this list and is left alone. Only before Applied: after
-   * that, what was sent is recorded, not chosen. The main 履歴書 is refused
-   * while the application's own 履歴書 is on it.
+   * that, what was sent is recorded, not chosen. The main 履歴書 or 職務経歴書
+   * is refused while the application's own one of that kind is on it.
    */
   api.put("/api/applications/:id/documents", async (c) => {
     const user = c.get("user");
@@ -85,9 +89,10 @@ export function registerApplicationDocumentRoutes(app: Hono<AppEnv>) {
     refuseOnceApplied(application, "From Applied onward a document is added by recording it as sent.");
 
     const ticked = await requireDocuments(db, user.id, application, body.documents);
-    if (ticked.some((render) => render.kind === "rirekisho")) {
-      const own = await ownTailored(db, user.id, id, "rirekisho");
-      if (own && (await isOn(db, user.id, id, own.id))) throw new ApiError("conflict", MAIN_RIREKISHO_HELD);
+    for (const kind of ONE_PER_APPLICATION) {
+      if (!ticked.some((render) => render.kind === kind)) continue;
+      const own = await ownTailored(db, user.id, id, kind);
+      if (own && (await isOn(db, user.id, id, own.id))) throw new ApiError("conflict", MAIN_HELD[kind]);
     }
     const [mains, on] = await db.batch([
       db
@@ -106,14 +111,16 @@ export function registerApplicationDocumentRoutes(app: Hono<AppEnv>) {
     const now = new Date();
     try {
       // The application's row before any document's, in the order a tailored
-      // 履歴書 put on at the same moment takes them, so neither waits on the other.
+      // 履歴書 or 職務経歴書 put on at the same moment takes them, so neither
+      // waits on the other.
       await db.batch([
         lockApplication(db, user.id, id),
         ...removed.map((row) => takeOff(db, user.id, row.id, now)),
         ...added.map((render) => putOn(db, user.id, id, render.id)),
       ]);
     } catch (error) {
-      if (violatesUnique(error, "application_one_rirekisho")) throw new ApiError("conflict", MAIN_RIREKISHO_HELD);
+      const held = heldKind(error);
+      if (held) throw new ApiError("conflict", MAIN_HELD[held]);
       throw error;
     }
     console.log(JSON.stringify({ event: "application_documents_set", applicationId: id, added: added.length, removed: removed.length }));
@@ -145,8 +152,8 @@ export function registerApplicationDocumentRoutes(app: Hono<AppEnv>) {
   });
 
   /**
-   * Stores this application's tailored document of a kind, a résumé or a
-   * 履歴書, and puts it on the application. It generates nothing: the screen
+   * Stores this application's tailored document of a kind, a résumé, a 履歴書
+   * or a 職務経歴書, and puts it on the application. It generates nothing: the screen
    * asks for the first version with the Generate every document has, so a
    * refusal there (no usable fact, a missing profile field) is said the way it
    * is said everywhere else, and the document is still on the application to
@@ -154,8 +161,8 @@ export function registerApplicationDocumentRoutes(app: Hono<AppEnv>) {
    *
    * An application has one of each. Asked again, this answers with the one it
    * has, put back on the application if it had been taken off. Before Applied,
-   * putting a tailored 履歴書 on takes the main 履歴書 off, in the same batch,
-   * and `replaced` names it so the screen can say so.
+   * putting a tailored 履歴書 or 職務経歴書 on takes the main one of that kind
+   * off, in the same batch, and `replaced` names it so the screen can say so.
    */
   api.post("/api/applications/:id/tailored/:kind", async (c) => {
     const user = c.get("user");
@@ -163,7 +170,7 @@ export function registerApplicationDocumentRoutes(app: Hono<AppEnv>) {
     const id = pathParam(c, "id");
     const kind = pathParam(c, "kind");
     if (!isTailoredKind(kind)) {
-      throw validationFailed("An application can have its own résumé or its own 履歴書, and no other document.", ["kind"]);
+      throw validationFailed("An application can have its own résumé, 履歴書 or 職務経歴書, and no other document.", ["kind"]);
     }
     const { created, replaced } = await addTailored(db, user.id, id, kind);
     return c.json({ ...(await detail(db, user.id, id)), replaced }, created ? 201 : 200);
@@ -368,21 +375,21 @@ export async function addTailored(
 
   const replaced: string[] = [];
   if (!(await isOn(db, userId, id, existing.id))) {
-    // One 履歴書 before Applied: the main one makes way, and is still a
-    // document on Home, untouched.
+    // One 履歴書 and one 職務経歴書 before Applied: the main one makes way,
+    // and is still a document on Home, untouched.
     const now = new Date();
-    if (kind === "rirekisho") {
-      // The application's row first, the lock the one-履歴書 trigger takes.
-      // A main 履歴書 ticked at the same moment is then either committed
-      // before the take-off reads, and taken off, or waits and is refused
-      // by the trigger. Without it the take-off can miss a main 履歴書
+    if (isOnePerApplication(kind)) {
+      // The application's row first, the lock the one-per-application trigger
+      // takes. A main document ticked at the same moment is then either
+      // committed before the take-off reads, and taken off, or waits and is
+      // refused by the trigger. Without it the take-off can miss a main one
       // committed after it read, and the trigger refuses this one instead.
       const [, removed] = await db.batch([
         lockApplication(db, userId, id),
-        takeOffMainRirekisho(db, userId, id, now),
+        takeOffMain(db, userId, id, kind, now),
         putOn(db, userId, id, existing.id),
       ]);
-      if (removed.length) replaced.push(SENDABLE_TITLE.rirekisho);
+      if (removed.length) replaced.push(SENDABLE_TITLE[kind]);
     } else {
       await db.batch([putOn(db, userId, id, existing.id)]);
     }
@@ -422,16 +429,16 @@ const lockApplication = (db: Db, userId: string, applicationId: string) =>
     .for("update");
 
 /**
- * The main 履歴書 off the application, while it is Not applied. The step is
- * read here, after `lockApplication`, not from the application read before the
- * batch: a step saved in between is the one the trigger holds to.
+ * The main 履歴書 or 職務経歴書 off the application, while it is Not applied.
+ * The step is read here, after `lockApplication`, not from the application read
+ * before the batch: a step saved in between is the one the trigger holds to.
  */
-const takeOffMainRirekisho = (db: Db, userId: string, applicationId: string, now: Date) =>
+const takeOffMain = (db: Db, userId: string, applicationId: string, kind: OnePerApplicationKind, now: Date) =>
   db.update(applicationDocuments)
     .set({ removedAt: now, updatedAt: now })
     .where(and(
       onApplication(userId, applicationId),
-      inArray(applicationDocuments.renderId, db.select({ id: renders.id }).from(renders).where(mainRender(userId, "rirekisho"))),
+      inArray(applicationDocuments.renderId, db.select({ id: renders.id }).from(renders).where(mainRender(userId, kind))),
       exists(
         db
           .select({ id: applications.id })

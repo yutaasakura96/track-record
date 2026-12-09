@@ -549,8 +549,15 @@ export function japaneseAdvisories(content: RenderContent, spec: RenderSpec): st
     // Named by its section and never quoted: the name is the posting's, and
     // no advisory carries it.
     const company = spec.application?.company.trim() ?? "";
-    if (tailored && [...company].length >= 2 && texts.some((t) => t.includes(company))) {
+    const named = [...company].length >= 2 && texts.some((t) => t.includes(company));
+    if (tailored && named) {
       advisories.push(`The company's name appears in ${where}. A 履歴書 calls the company it is sent to 貴社; check the wording before accepting.`);
+    }
+    // A tailored 職務経歴書 names the company it is sent with nowhere
+    // (`docs/06`, 2026-12-09). An employer of the same name is printed from
+    // the record, not written, so it is not in these texts.
+    if (spec.kind === "shokumu_keirekisho" && Boolean(spec.jobDescription) && named) {
+      advisories.push(`The company's name appears in ${where}. A 職務経歴書 names no company it is sent to; check the wording before accepting.`);
     }
     if (texts.some((t) => FULL_WIDTH_DIGIT.test(t))) {
       advisories.push(`Full-width digits in ${where}. Japanese documents write numbers in half-width digits (2024, not ２０２４).`);
