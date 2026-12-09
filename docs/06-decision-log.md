@@ -8558,9 +8558,10 @@ part of this.
   main one while the tailored one is on is `409` with `MAIN_SHOKUMU_HELD`. The résumé keeps its
   rule that both may be on. Migration 0041 replaces the two 0037 guard functions in place with one
   covering both kinds, raising `application_one_rirekisho` or `application_one_shokumu` by kind, so
-  a Worker reading the old constraint name still reads it for a 履歴書. This rule was not asked of
-  the owner: it is the 履歴書's answer applied to the other document a Japanese application sends
-  in a pair, and is the first thing to revisit if it is wrong.
+  a Worker reading the old constraint name still reads it for a 履歴書. It is the 履歴書's answer
+  applied to the other document a Japanese application sends in a pair. Asked on 2026-12-09
+  whether to keep it or allow both, the owner answered "do whatever you think is best"; it is kept,
+  because a company sent two different 職務経歴書 for one application is never the intent.
 - **Decision:** the company's name written into any section of a tailored 職務経歴書 is an advisory
   that names the section and quotes nothing. An employer of the same name is printed from the
   record, not written, so it does not trip it.
