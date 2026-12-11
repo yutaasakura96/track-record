@@ -14,6 +14,9 @@
  * two optional notes: their reason for applying and their request. Before
  * Applied an application sends one 履歴書, so making the tailored one takes the
  * main one off, and the tick card holds the main one back while it is on.
+ * A tailored 職務経歴書 is made the same way, with no notes (`docs/06`,
+ * 2026-12-09): it has no cell the record cannot fill, and it too replaces the
+ * main one before Applied.
  *
  * Making a tailored document, writing or reviewing a version and its history
  * open screens that ask for a wider window, so in a narrow one they are held
@@ -44,7 +47,7 @@ import { generateFailure } from "./generate-failure";
 import { useWideEnough } from "./too-narrow";
 import { EditLink, FilledFromRecord, QUIET, SECONDARY } from "./document-row";
 import { Button, Chip, Panel } from "./ui";
-import { isSendableKind, nameVersions, type TailoredKind } from "~/shared/application-documents";
+import { SENDABLE_TITLE, isSendableKind, nameVersions, type TailoredKind } from "~/shared/application-documents";
 import { APPLICATION_NOTE_MAX } from "~/shared/application";
 import { PHOTO_NOTICE } from "~/shared/photo";
 import { TAILORED_MOTIVATION_NOTICE } from "~/shared/rirekisho-notice";
@@ -119,7 +122,7 @@ export function ResumePanel({
     const next = (await run({ change: "tailor", kind })) as (Application & { replaced?: string[] }) | null;
     if (!next) return;
     setMakingRirekisho(false);
-    if (next.replaced?.length) flash(`${next.replaced.join(" and ")} is off this application now: it has its own 履歴書.`);
+    if (next.replaced?.length) flash(`${next.replaced.join(" and ")} is off this application now: it has its own ${SENDABLE_TITLE[kind]}.`);
     const made = next.documents.find((document) => document.tailored && document.kind === kind);
     if (made && made.currentVersionId === null && made.pendingProposalId === null) await write(made.ref);
   };
@@ -148,6 +151,12 @@ export function ResumePanel({
   const makeTailored = (variant: "primary" | "ghost") => (
     <Button variant={variant} onClick={() => void tailor("english_resume")} disabled={busy} disabledReason="Working…">
       Make a tailored résumé
+    </Button>
+  );
+
+  const makeTailoredShokumu = (variant: "primary" | "ghost") => (
+    <Button variant={variant} onClick={() => void tailor("shokumu_keirekisho")} disabled={busy} disabledReason="Working…">
+      Make a tailored 職務経歴書
     </Button>
   );
 
@@ -196,6 +205,19 @@ export function ResumePanel({
             {wide ? <div>{makeTailored("primary")}</div> : <p className="text-small text-text-muted">{HELD_BACK}</p>}
           </div>
           {rirekishoCard}
+          <div className={CARD}>
+            <h3 className="text-row font-medium text-text-strong">Make a tailored 職務経歴書</h3>
+            <p className="text-small text-text-muted">
+              The same layout as your main 職務経歴書, from the same record. The job description decides which
+              outcomes lead each employer and which are left out; every employer and its dates stay, and it never
+              adds a claim that is not in your record. It replaces the main 職務経歴書 on this application.
+            </p>
+            {wide ? (
+              <div>{makeTailoredShokumu("primary")}</div>
+            ) : (
+              <p className="text-small text-text-muted">Making it opens its review, which needs a wider window.</p>
+            )}
+          </div>
           {card}
         </div>
       ) : (
@@ -232,6 +254,7 @@ export function ResumePanel({
                 {wide ? "Make a tailored 履歴書" : "Notes for a tailored 履歴書"}
               </Button>
             )}
+            {hasTailored("shokumu_keirekisho") || !wide ? null : makeTailoredShokumu("ghost")}
             {picking ? null : (
               <Button variant="ghost" onClick={() => setPicking(true)}>
                 {applied ? "Record another sent copy" : "Add a document you already have"}

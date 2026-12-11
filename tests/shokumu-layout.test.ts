@@ -16,6 +16,7 @@ import {
   withTechStacks,
 } from "~/render/shokumu";
 import { assembleJapanese, blockLines, employerRecordRows, japaneseMarkdown, skillsTable, type JapaneseEmployer } from "~/render/japanese";
+import { skillKey } from "~/shared/skills";
 
 const employer = (id: string, max: number): RenderSpec["employers"][number] => ({
   id,
@@ -130,6 +131,17 @@ describe("技術スタック", () => {
     const content: RenderContent = { sections: [{ key: "employer:a", heading: "a", blocks: [block("1", "bullet", "x", ["f1", "f2"])] }] };
     const out = withTechStacks(content, { ...SPEC, curatedSkills: [{ name: "Cloud", nameJa: "クラウド", skills: ["Azure", "Bicep"] }] }, facts);
     expect(out.sections[0]!.blocks.at(-1)!.text).toBe("技術スタック：Azure、Bicep");
+  });
+
+  it("matches a versioned tag to the curated name and prints the curated spelling", () => {
+    const versioned = [{ id: "v1", technologies: ["Next.js 15", "Kotlin 2.4", "Microsoft 365"] }];
+    const content: RenderContent = { sections: [{ key: "employer:a", heading: "a", blocks: [block("1", "bullet", "x", ["v1"])] }] };
+    const out = withTechStacks(content, { ...SPEC, curatedSkills: [{ name: "Web", nameJa: "Web", skills: ["Next.js", "Microsoft"] }] }, versioned);
+    // Kotlin is not curated, and a product number is part of the name, not a version.
+    expect(out.sections[0]!.blocks.at(-1)!.text).toBe("技術スタック：Next.js");
+    expect(skillKey("Java 17")).toBe(skillKey("Java"));
+    expect(skillKey("Vue 3.4.x")).toBe(skillKey("vue"));
+    expect(skillKey("SQL Server 2019")).not.toBe(skillKey("SQL Server"));
   });
 });
 

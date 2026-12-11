@@ -8530,3 +8530,47 @@ part of this.
   new shape, renders in four pages where it had run to five or six.
 - **Revisit if:** the 職務経歴書 becomes tailorable per application (#177 layout item 3), or the
   screen should draw the skills table as a table.
+
+### [2026-12-09] A tailored 職務経歴書 per application, one 職務経歴書 on it until Applied
+
+- **Context:** #177 layout item 3. The 2026-12-09 entry before this one rejected page caps because
+  each application gets a tailored copy, which was true only of the résumé and the 履歴書. The
+  職務経歴書 is the longest document sent and the one that most needs choosing toward a job.
+- **Decision:** `shokumu_keirekisho` joins `TAILORED_KINDS`. A tailored 職務経歴書 is a `renders` row
+  with its application's job description and `application_id`, made by
+  `POST /api/applications/:id/tailored/shokumu_keirekisho` or the MCP `tailor_document`, as the
+  other two are. Titles are `Tailored 職務経歴書 for <company>`; the download name stays the main
+  one's, with no company.
+- **Decision:** it has a register of its own, `TAILORED_REGISTER.shokumu_keirekisho`: the whole main
+  register with a closing part in the register's own section names. Tailoring chooses and orders
+  and never adds: every employer keeps its section and its record-printed dates; bullets are chosen
+  toward the job inside the same per-employer budget (`shokumuBulletBudget`), never a larger one;
+  経歴要約 and 自己PR are written toward the role; a curated skills list keeps its groups and only
+  their order follows the job; no skill is claimed because the posting asks for it; the company is
+  never named and neither 貴社 nor 御社 is written. The prompt gets a tailoring block of its own
+  (`shokumuTailoring`): the posting fenced as data, the confirmed position and requirements, and
+  not the company or the 履歴書's two notes, which are for cells a 職務経歴書 does not have.
+- **Decision:** nothing in it is a draft. The 履歴書's 志望動機 is drafted because the record cannot
+  state a reason for applying; every part of a 職務経歴書 can be written from facts, so it is
+  accepted whole, like the résumé.
+- **Decision:** before Applied an application sends one 職務経歴書, as it sends one 履歴書
+  (2026-10-26, Q3): putting the tailored one on takes the main one off and says so, and ticking the
+  main one while the tailored one is on is `409` with `MAIN_SHOKUMU_HELD`. The résumé keeps its
+  rule that both may be on. Migration 0041 replaces the two 0037 guard functions in place with one
+  covering both kinds, raising `application_one_rirekisho` or `application_one_shokumu` by kind, so
+  a Worker reading the old constraint name still reads it for a 履歴書. It is the 履歴書's answer
+  applied to the other document a Japanese application sends in a pair. Asked on 2026-12-09
+  whether to keep it or allow both, the owner answered "do whatever you think is best"; it is kept,
+  because a company sent two different 職務経歴書 for one application is never the intent.
+- **Decision:** the company's name written into any section of a tailored 職務経歴書 is an advisory
+  that names the section and quotes nothing. An employer of the same name is printed from the
+  record, not written, so it does not trip it.
+- **Verified:** `tests/tailored-shokumu.test.ts` (making, one per application in both directions
+  and against the 履歴書, the trigger, concurrent requests, the freeze on Applied and its download
+  name, the refused return to Not applied, the prompt and spec against the main one's, the
+  advisory) and `tests/mcp-jobs.test.ts` (`tailor_document` with the new kind). In a browser
+  against `track_record_e2e` with invented data: the card makes the document and opens Diff Review
+  under its title, accepting it puts it on in place of the main 職務経歴書 whose tick is disabled
+  with the reason, and Move to Applied freezes it as sent.
+- **Revisit if:** the owner wants a main and a tailored 職務経歴書 on one application at once, or a
+  tailored one ever drops an employer or exceeds a budget in a real proposal.

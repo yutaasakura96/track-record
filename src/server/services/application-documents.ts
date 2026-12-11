@@ -17,19 +17,27 @@ import { newId } from "../http/ids";
 import { buildDocumentFile } from "./document-file";
 import { renderState, type RenderState } from "../routes/renders";
 import {
-  MAIN_RIREKISHO_HELD,
+  MAIN_HELD,
+  ONE_PER_APPLICATION,
+  ONE_PER_APPLICATION_CONSTRAINT,
   SENDABLE_KINDS,
   SENDABLE_TITLE,
   TAILORED_KINDS,
+  isOnePerApplication,
   isSendableKind,
   tailoredDocumentTitle,
   type NamedVersion,
+  type OnePerApplicationKind,
   type SendableKind,
 } from "~/shared/application-documents";
 import { draftedBlocks, type RenderContent, type RenderKind } from "~/shared/render-content";
-import { ApiError } from "../http/errors";
+import { ApiError, violatesUnique } from "../http/errors";
 
 type RenderRow = typeof renders.$inferSelect;
+
+/** The kind the one-per-application trigger refused (migrations 0037, 0041), if that is what this error is. */
+export const heldKind = (error: unknown): OnePerApplicationKind | undefined =>
+  ONE_PER_APPLICATION.find((kind) => violatesUnique(error, ONE_PER_APPLICATION_CONSTRAINT[kind]));
 
 /** The application a read or a freeze is for: its id, the name a tailored document takes from it, and its step. */
 export interface ApplicationRef {
@@ -65,8 +73,8 @@ export interface DocumentChoice extends ApplicationDocument {
   onApplication: boolean;
   /**
    * Why it cannot be ticked now, or null. Before Applied an application
-   * sends one 履歴書, and the main one is held back while the tailored one is
-   * on it (`docs/06`, 2026-10-26).
+   * sends one 履歴書 and one 職務経歴書, and the main one of each is held back
+   * while the tailored one is on it (`docs/06`, 2026-10-26, 2026-12-09).
    */
   heldBy: string | null;
 }
@@ -94,7 +102,7 @@ export const documentTitle = (
     ? SENDABLE_TITLE[render.kind]
     : tailoredDocumentTitle(render.kind, company);
 
-/** Tailored first, résumé then 履歴書, then the three in the order they are offered. */
+/** Tailored first, résumé then 履歴書 then 職務経歴書, then the three in the order they are offered. */
 const placeOf = (kind: string, tailored: boolean) =>
   tailored ? TAILORED_KINDS.indexOf(kind as never) - TAILORED_KINDS.length : SENDABLE_KINDS.indexOf(kind as never);
 
@@ -149,7 +157,7 @@ export async function readDocuments(db: Db, userId: string, application: Applica
   const ownDocuments = state.tailored
     .filter((row) => row.id !== null && ownIds.has(row.id))
     .sort((a, b) => placeOf(a.kind, true) - placeOf(b.kind, true));
-  const tailoredRirekishoOn = ownDocuments.some((row) => row.kind === "rirekisho" && onApplication.has(row.id!));
+  const tailoredOn = new Set(ownDocuments.filter((row) => onApplication.has(row.id!)).map((row) => row.kind));
   const choosing = application.currentStep === "not_applied";
   const choices: DocumentChoice[] = [
     ...ownDocuments.map((row) => ({ row, tailored: true })),
@@ -169,7 +177,7 @@ export async function readDocuments(db: Db, userId: string, application: Applica
     pendingProposalOrigin: row.pendingProposalOrigin,
     progressAt: row.progressAt,
     onApplication: row.id !== null && onApplication.has(row.id),
-    heldBy: !tailored && row.kind === "rirekisho" && choosing && tailoredRirekishoOn ? MAIN_RIREKISHO_HELD : null,
+    heldBy: !tailored && isOnePerApplication(row.kind) && choosing && tailoredOn.has(row.kind) ? MAIN_HELD[row.kind] : null,
   }));
 
   const refByRender = new Map<string, string>();

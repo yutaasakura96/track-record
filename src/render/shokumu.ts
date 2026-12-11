@@ -224,6 +224,7 @@ export function techStackRow(
   blocks: readonly Block[],
   facts: readonly Pick<RenderFact, "id" | "technologies">[],
   allowed: ReadonlySet<string> | null = null,
+  names: ReadonlyMap<string, string> = new Map(),
 ): Block | null {
   const byId = new Map(facts.map((f) => [f.id, f]));
   const counted = new Map<string, { name: string; count: number; first: number; factIds: Set<string> }>();
@@ -234,7 +235,7 @@ export function techStackRow(
         if (!isStackItem(technology)) continue;
         const key = skillKey(technology);
         if (key === "" || (allowed !== null && !allowed.has(key))) continue;
-        const entry = counted.get(key) ?? { name: skillDisplayName(technology), count: 0, first: order++, factIds: new Set<string>() };
+        const entry = counted.get(key) ?? { name: names.get(key) ?? skillDisplayName(technology), count: 0, first: order++, factIds: new Set<string>() };
         entry.count++;
         entry.factIds.add(id);
         counted.set(key, entry);
@@ -268,6 +269,8 @@ export function withTechStacks(
 ): RenderContent {
   const curated = spec.curatedSkills?.flatMap((g) => g.skills) ?? null;
   const allowed = curated === null || curated.length === 0 ? null : new Set(curated.map(skillKey).filter(Boolean));
+  // The author's spelling wins: a fact tagged `Next.js 15` prints as the curated `Next.js`.
+  const names = new Map((curated ?? []).map((name) => [skillKey(name), skillDisplayName(name)] as const).reverse());
   const stripped = content.sections.map((s) => ({
     ...s,
     blocks: s.blocks.filter((b) => !(b.kind === "row" && b.text.startsWith(TECH_STACK_LABEL))),
@@ -278,7 +281,7 @@ export function withTechStacks(
     const projectKeys = new Set(spec.projects.filter((p) => p.employerId === employer.id).map((p) => shokumuProjectKey(p.id)));
     const group = stripped.filter((s) => s.key === ownKey || projectKeys.has(s.key));
     if (group.length === 0) continue;
-    const row = techStackRow(group.flatMap((s) => s.blocks), facts, allowed);
+    const row = techStackRow(group.flatMap((s) => s.blocks), facts, allowed, names);
     const last = group.at(-1)!;
     for (const section of group) {
       sections.push(section === last && row ? { ...section, blocks: [...section.blocks, row] } : section);

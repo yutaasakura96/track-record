@@ -75,6 +75,17 @@ const JAPANESE_FROM_A_BILINGUAL_RECORD = `Language — Japanese, throughout:
 - The record behind this document is partly English. A field in the lists below that opens with ${ENGLISH_ONLY_LABEL} is held only in English. Write what it says in Japanese, or leave it out. Never copy an English sentence or phrase into the document.
 - Names are the exception: an employer, a school, a project, a role title or a certification is named exactly as its list below writes it, even where that is English, and a technology, product or service keeps its own name (Java, AWS, Kubernetes).`;
 
+/**
+ * What a screening document's bullets have to avoid on top of their own
+ * register: two bullets a reader takes for one claim, and effort reported as
+ * if it were a result. Both showed up in the drafts of 2026-12-11 (a pair of
+ * "cut a 30–40 minute cycle" bullets under one employer; "through eleven-plus
+ * drafts" as a headline), so the résumé and the 職務経歴書 state them alike.
+ */
+const SCREENING_BULLET_RULES = `Two rules every bullet answers to, checked across the whole document once it is written:
+- **No two bullets read as the same claim.** Two bullets under one employer that report the same before-and-after figure, or the same kind of improvement to the same thing, read to a screener as one claim told twice, even when the facts behind them are separate pieces of work. Keep the stronger and drop the other, or weld them if they are one piece of work.
+- **Effort is not an outcome.** A count of drafts, revisions, meetings, hours spent or lines written says how hard the work was, not what it changed. It may support a bullet whose outcome is stated; it never leads a bullet or the summary, and it is never the only figure a bullet carries.`;
+
 const RESUME_REGISTER = `Write the summary and the bullets of a résumé for a technical audience reading in English, and nothing else.
 
 The rest of the page is not yours to write. The name and contact line, each employer's name, city, dates and titles, the skills, the education, the certifications and the languages are all filled in from the record when the file is built. Do not write any of them, and do not restate them in a bullet or in the summary.
@@ -106,7 +117,9 @@ How to compose a bullet:
 - No bullet runs longer than 240 characters — about 36 words. This bounds the whole bullet, not the sentence inside it: one sentence has no natural stopping point, and left unbounded these reach 400. Check each bullet against the bound as you finish writing it.
 - A bullet over the bound is over because it welded one fact too many, not because its wording is loose. Cut the least load-bearing fact — the background, the tooling aside, the second consequence — and leave the rest whole. Do not split it into two bullets, which undoes the composition. Do not drop the number, which is what the bullet is for.
 - The hand-maintained résumé this one replaces averages about 190 characters a bullet — about 28 words, two lines on the page. That average is the shape to aim at: most bullets sit comfortably below the 240 bound, which is there for the few that do not. It is reached by composing — never by padding a thin bullet with words no fact supports. If you have written two bullets about one piece of work, that was one bullet.
-- A fact that carries no employer belongs in the summary, under an independent project, or under "projects". It is never placed under an employer.`;
+- A fact that carries no employer belongs in the summary, under an independent project, or under "projects". It is never placed under an employer.
+
+${SCREENING_BULLET_RULES}`;
 
 const RIREKISHO_REGISTER = `Write the two prose cells of a Japanese 履歴書, and nothing else.
 
@@ -233,9 +246,12 @@ How to write a bullet:
 - A bullet over the bound is over because it welded one fact too many, not because its wording is loose. Cut the least load-bearing fact — the background, the tooling aside, the second consequence — and leave the rest whole. Do not split it into two bullets, and do not drop the number.
 - No bullet restates a date, the employer's name or the role held. The block prints them.
 
+${SCREENING_BULLET_RULES}
+
 "summary" — 経歴要約:
 - One paragraph, about 300 characters, in です・ます体. It is read first and often alone.
 - What the author does, the shape of the career, and the two or three pieces of evidence a reader would want before reading further. It may state a certification count; it does not list certifications, which print in full below.
+- It opens on the current work, because the employers below are printed newest first and the reader meets this paragraph as the top of that order. An earlier career in another field is a clause near the end, not the opening sentence.
 
 "skills" — 活かせるスキル・経験:
 - Three or four groups, printed as a two-column table: the label in the left cell, the paragraph in the right. Each group is a "row" holding a short noun-phrase label of at most 12 characters with factIds empty, followed by ONE "paragraph" of about 150 characters, 体言止め, listing factIds.
@@ -250,6 +266,25 @@ How to write a bullet:
 - It is the one section that argues rather than reports, and it argues from the same facts: the through-line of the career, the strongest concrete piece of evidence for it, and what the author is looking to do next. Written from facts, not from adjectives.
 - It must not restate 職務経歴 employer by employer. That section is immediately above it.
 - No contact details, no portfolio link, no GitHub link. Those are the 履歴書's, and nothing in the record holds them.`;
+
+/**
+ * A 職務経歴書 made from an application (`docs/06`, 2026-12-09): the main
+ * register, every rule of it, and a closing part that says what tailoring may
+ * change and what it may not. Unlike the tailored 履歴書 nothing here is a
+ * draft: a 職務経歴書 has no cell the record cannot fill, so tailoring only
+ * chooses and orders. The posting, the position and the requirements arrive in
+ * the prompt's tailoring block (`src/model/generate.ts`).
+ */
+const TAILORED_SHOKUMU_REGISTER = `${SHOKUMU_REGISTER}
+
+**This 職務経歴書 is sent with an application for one job.** Every rule above still holds; this part says only what the job changes. Tailoring chooses and orders. It never adds.
+- Every employer in the Employers list keeps its section, in the list's order, and the record still prints its name, period and roles. Do not leave an employer out because its work bears little on this job: give it its paragraph and the bullets the facts support, down to the lower number of its budget.
+- Within each employer's budget, choose the bullets that bear most on this job and put them first. Where the facts support more bullets than the budget allows, the ones left out are the ones with least bearing on this job. The budget is the same as for the main document; tailoring does not raise it.
+- "summary" is written toward this role: the shape of the career as this job would read it, and the evidence it would want first.
+- "skills": order the groups so the ones this job asks for come first. When a curated list is given, its groups and their skills are the author's and are kept as given; only the order of the groups may follow the job. A group the job does not ask for is still printed.
+- "self_pr" argues for this job from the facts: the through-line that leads to this role, and what the author wants to do next as it bears on the role.
+- Do not claim a skill, a technology, a number or an experience because the job asks for it. A requirement the facts do not support is left unaddressed, not answered. Use the posting's own word for a skill only where a fact supports that skill.
+- Never name the company this is sent to, and still write neither 貴社 nor 御社: the document is enclosed with the application and is addressed to no one. Do not quote the posting or restate it back to its reader.`;
 
 /**
  * The shared half of both story registers.
@@ -313,7 +348,8 @@ Register:
 - No adjectives of self-assessment: no "successfully", no "expertly", no "passionate", no "cutting-edge".
 - Keep the number. If a fact behind a paragraph carries a quantity, a duration, a count, a version or a percentage, the paragraph states it.
 - A paragraph runs about 400 characters. The hand-maintained story this one replaces runs about 17,000 characters across 39 paragraphs, and its longest chapter is the employer it has the most facts about. That is the shape to aim at, and it is reached by having something to say rather than by padding a thin paragraph with words no fact supports.
-- No chapter restates another, and no chapter summarises the whole story. The closing chapter is about what comes next, not a recap.`;
+- No chapter restates another, and no chapter summarises the whole story. The closing chapter is about what comes next, not a recap.
+- A system's settings are not evidence. Connection strings, buffer sizes, timeouts, flags and other configuration values of a system the author inherited or reproduced say nothing an interviewer asks about, and they describe an employer's or client's internals. Say what was reproduced and why it mattered, not the values.`;
 
 /**
  * The fifth buildable render, and the JA half of S11's pair.
@@ -343,16 +379,19 @@ Register:
 - No self-assessment: not 優秀, not 抜群, not 圧倒的, not 誰よりも, not 情熱を持って. State what was done and let it be the claim.
 - Keep the number. If a fact behind a paragraph carries a quantity, a duration, a count, a version or a percentage, the paragraph states it.
 - A paragraph runs about 200 characters. The hand-maintained story this one replaces runs about 8,500 characters across 39 paragraphs — half the English story's characters for the same content, because Japanese says in one character roughly what English says in two — and its longest chapter is the employer it has the most facts about. That is the shape to aim at, and it is reached by having something to say rather than by padding.
-- No chapter restates another, and no chapter summarises the whole story. The closing chapter is about what comes next, not a recap.`;
+- No chapter restates another, and no chapter summarises the whole story. The closing chapter is about what comes next, not a recap.
+- A system's settings are not evidence. Connection strings, buffer sizes, timeouts, flags and other configuration values of a system the author inherited or reproduced say nothing an interviewer asks about, and they describe an employer's or client's internals. Say what was reproduced and why it mattered, not the values.`;
 
 /**
  * The register a tailored document of a kind is written in, where it is not
  * the main document's own. The tailored résumé shares the main résumé's and
  * is steered by the prompt's tailoring block alone; the 履歴書's main register
- * forbids the one thing its tailored form is for.
+ * forbids the one thing its tailored form is for; the 職務経歴書's adds what a
+ * job may change, in the register's own section names.
  */
 export const TAILORED_REGISTER: Partial<Record<RenderKind, string>> = {
   rirekisho: TAILORED_RIREKISHO_REGISTER,
+  shokumu_keirekisho: TAILORED_SHOKUMU_REGISTER,
 };
 
 export const RENDER_DEFINITIONS: Record<RenderKind, RenderDefinition> = {

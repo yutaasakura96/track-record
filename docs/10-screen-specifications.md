@@ -1818,7 +1818,7 @@ says `Reopened at <step>.`
 
 #### Résumé for this job · #71
 
-**With no document, at Not applied**, three cards, two to a row and one at phone width:
+**With no document, at Not applied**, four cards, two to a row and one at phone width:
 
 - **`Make a tailored résumé`**: `Written for this job from the same facts as your main résumé. The
   job description decides what leads and what is left out; it never adds a claim that is not in
@@ -1835,6 +1835,12 @@ says `Reopened at <step>.`
   400 characters, and the button **`Make a tailored 履歴書`** (primary). In a window too narrow for
   Diff Review the button is **`Save your notes`** and the card adds `Making it opens its review,
   which needs a wider window. Your notes are kept for then.`
+- **`Make a tailored 職務経歴書`** (2026-12-09): `The same layout as your main 職務経歴書, from the
+  same record. The job description decides which outcomes lead each employer and which are left
+  out; every employer and its dates stay, and it never adds a claim that is not in your record. It
+  replaces the main 職務経歴書 on this application.` and the button of that name (primary). It has
+  no notes: a 職務経歴書 has no cell the record cannot fill. In a window too narrow for Diff Review
+  the button is replaced by `Making it opens its review, which needs a wider window.`
 - **`Use a document you already have`**: `Tick the ones you are sending. A Japanese application
   usually sends 履歴書 and 職務経歴書 together.` Three ticks, `Main résumé`, `履歴書`, `職務経歴書`,
   each noted `<English|日本語> · version N, the one current today`, and **`Use the ticked
@@ -1842,7 +1848,8 @@ says `Reopened at <step>.`
 
 **With documents**, a row each:
 
-- The title, `Tailored résumé for <company>` or `Tailored 履歴書 for <company>` for a tailored one.
+- The title, `Tailored résumé for <company>`, `Tailored 履歴書 for <company>` or `Tailored 職務経歴書
+  for <company>` for a tailored one.
   Under it `Version N · written for this job`, or `Version N · the same document as on Home`. On
   either 履歴書 row, the gaps in its 学歴・職歴 table, as View says them. On a tailored 履歴書, a line
   saying whose words lead its drafts (`No notes of yours: its reason and request are drafted for
@@ -1855,7 +1862,8 @@ says `Reopened at <step>.`
 - Under the rows: `Make a tailored résumé` (ghost) while there is none, which puts back one that
   was taken off and generates only when it has neither a version nor a proposal waiting;
   `Make a tailored 履歴書` (ghost, `Notes for a tailored 履歴書` in a narrow window) while there is
-  none, which opens its card in place; and `Add a document you already have`, which from Applied onward is replaced by **`Record another sent copy`**. Either
+  none, which opens its card in place; `Make a tailored 職務経歴書` (ghost, wide windows only) while
+  there is none, which behaves as the résumé's does; and `Add a document you already have`, which from Applied onward is replaced by **`Record another sent copy`**. Either
   opens the tick card in place, with `Cancel`. Before Applied the card is the one above, ticked
   with what is on the application, and saving it takes off what was unticked. From Applied onward
   it is headed `Record another sent copy`, reads `Tick what you sent. Each one is frozen as it is
@@ -1865,7 +1873,9 @@ says `Reopened at <step>.`
   before, and each of the application's tailored documents when it has one, as a further tick.
   **Before Applied, the main 履歴書's tick is disabled while the tailored 履歴書 is on the
   application**, noted `This application has its own 履歴書, written for this job. Take that one
-  off to use this one.`
+  off to use this one.` The main 職務経歴書's is disabled the same way while the tailored 職務経歴書
+  is on it, noted `This application has its own 職務経歴書, written for this job. Take that one off
+  to use this one.`
 - Under the rows, once a tailored document has a version, the line of Screen 3 saying what
   regenerating would not change (2026-11-04).
 
@@ -1881,11 +1891,15 @@ copy, earlier copies of the same document included, most recently recorded first
   the résumé's name). Accept or Reject returns here. A tailored résumé with no version yet has
   `Generate` where `Regenerate` would be, and one with a proposal waiting has `Review changes`. Screens 5 and 6 serve it as they did. Screen
   11's Rules hold word for word.
-- **An application holds at most one tailored résumé and one tailored 履歴書**, and any of the three
-  documents beside them.
+- **An application holds at most one tailored résumé, one tailored 履歴書 and one tailored
+  職務経歴書**, and any of the three documents beside them.
 - **Before Applied an application sends one 履歴書** (2026-10-26). Making the tailored one takes the
   main one off, and the flash says `履歴書 is off this application now: it has its own 履歴書.` From
   Applied onward either may be recorded as sent.
+- **Before Applied an application sends one 職務経歴書** too (2026-12-09), by the same rule: making
+  the tailored one takes the main one off, and the flash says `職務経歴書 is off this application
+  now: it has its own 職務経歴書.` Diff Review is titled `Tailored 職務経歴書 for <company>`, and its
+  download is named as the main one's, with no company.
 - **Making a tailored 履歴書 is the same flow.** The two notes are saved on the application first;
   Diff Review is titled `Tailored 履歴書 for <company>` and lists its drafts (Screen 2). Its download
   is named as the main 履歴書's is, `履歴書_<氏名>_<YYYYMMDD>`, with no company.
