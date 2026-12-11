@@ -14,6 +14,7 @@ import {
   shokumuBulletBudget,
   techStackRow,
   withTechStacks,
+  businessLineWarnings,
 } from "~/render/shokumu";
 import { assembleJapanese, blockLines, employerRecordRows, japaneseMarkdown, skillsTable, type JapaneseEmployer } from "~/render/japanese";
 import { skillKey } from "~/shared/skills";
@@ -156,7 +157,7 @@ describe("the document assembled from a laid-out version", () => {
       startedOn: "2022-04-01",
       endedOn: "2024-09-01",
       roles: [{ title: "バックエンドエンジニア", startedOn: "2022-04-01", endedOn: null }],
-      businessDescription: "中堅の国内向け物流事業者。",
+      businessLineJa: "中堅の国内向け物流事業者。",
       capitalYen: 50_000_000,
       headcount: 1320,
     },
@@ -217,9 +218,31 @@ describe("the document assembled from a laid-out version", () => {
   });
 
   it("leaves out the rows the record has nothing for", () => {
-    expect(employerRecordRows({ ...record[0]!, businessDescription: null, capitalYen: null, headcount: 30 })).toEqual([
+    expect(employerRecordRows({ ...record[0]!, businessLineJa: null, capitalYen: null, headcount: 30 })).toEqual([
       { kind: "row", text: "従業員数：30名", factIds: [] },
     ]);
     expect(skillsTable([block("1", "paragraph", "ラベルのない段落")]).rows).toEqual([{ label: "", text: "ラベルのない段落", factIds: [] }]);
+  });
+});
+
+describe("事業内容 (issue #177)", () => {
+  const employer = (over: Partial<RenderSpec["employers"][number]>): RenderSpec["employers"][number] => ({
+    id: "e", name: "株式会社アオゾラ物流", industry: null, startedOn: "2022-04-01", endedOn: null,
+    businessDescription: "創業以来、物流の未来を切り拓くリーディングカンパニー。", employmentType: "full_time",
+    capitalYen: null, headcount: null, roles: [], city: null, ...over,
+  });
+
+  it("prints the author's confirmed line, never the stored description", () => {
+    const base = { id: "e", nameJa: "株式会社アオゾラ物流", nameLatin: null, employmentType: "full_time" as const, startedOn: "2022-04-01", endedOn: null, roles: [] };
+    expect(employerRecordRows({ ...base, businessLineJa: "国内向け物流事業" })).toEqual([{ kind: "row", text: "事業内容：国内向け物流事業", factIds: [] }]);
+    expect(employerRecordRows({ ...base, businessLineJa: null })).toEqual([]);
+  });
+
+  it("warns, for a 職務経歴書 alone, about each employer with no line", () => {
+    const spec = { kind: "shokumu_keirekisho" as const, employers: [employer({ businessLineJa: "国内向け物流事業" }), employer({ id: "f", name: "架空商事株式会社", businessLineJa: "  " })] };
+    expect(businessLineWarnings(spec)).toEqual([
+      "架空商事株式会社 has no 事業内容 line, so the 職務経歴書 prints none under it. Add one to the employer on the career timeline.",
+    ]);
+    expect(businessLineWarnings({ ...spec, kind: "english_resume" })).toEqual([]);
   });
 });

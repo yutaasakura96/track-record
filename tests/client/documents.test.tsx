@@ -46,14 +46,14 @@ const PLINTH: Project = {
   summaryJa: null,
   startedOn: null,
   endedOn: null,
-  clientIsNamed: false,
+  clientIsNamed: false, clientNames: null,
 };
 
 const QORVANE: Employer = {
   id: "emp-test-qorvane",
   nameJa: "株式会社コルヴェイン",
   nameLatin: "Qorvane Labs K.K.",
-  businessDescription: null,
+  businessDescription: null, businessLineJa: null,
   industryJa: null, city: null,
   capitalYen: null,
   headcount: null,

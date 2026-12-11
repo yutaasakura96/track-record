@@ -10,9 +10,11 @@
  * 本人希望欄 of a tailored 履歴書, which no fact states and the author makes
  * their own before the whole is accepted (`docs/06`, 2026-10-26).
  */
+import { businessLineWarnings } from "~/render/shokumu";
 import type { Hono } from "hono";
 import { and, desc, eq, getTableColumns, ne, sql } from "drizzle-orm";
-import { facts, renderProposals, renderVersions, renders } from "../db/schema";
+import { facts, projects, renderProposals, renderVersions, renders } from "../db/schema";
+import { clientDefect, unnamedClients } from "~/render/client-names";
 import { ApiError, notFound, pathParam, validationFailed } from "../http/errors";
 import { routes } from "../http/registry";
 import { newId } from "../http/ids";
@@ -138,7 +140,7 @@ export function registerRenderRoutes(app: Hono<AppEnv>) {
             hasPhoto: await hasProfilePhoto(db, user.id),
             tailored: tailoring ? { motivationNote: tailoring.application?.motivationNote ?? null } : null,
           })
-        : [];
+        : businessLineWarnings(inputs.spec);
 
     const proposalId = await openProposal(db, user.id, target, {
       content: { sections: [] },
@@ -1201,6 +1203,18 @@ async function checkHandEdit(
     }
   }
   if (sameContent(content, previous)) throw new ApiError("conflict", unchanged);
+
+  // The author's hand is held to the rule a generation is (issue #177): a
+  // client not cleared to be named is generalised, or cleared on its project.
+  const clients = unnamedClients(
+    await db.select({ clientNames: projects.clientNames, clientIsNamed: projects.clientIsNamed }).from(projects).where(eq(projects.userId, userId)),
+  );
+  if (clientDefect(content, clients) !== null) {
+    throw validationFailed(
+      "This edit names a client you have not cleared to be named. Describe the client generally, or allow it to be named on its project.",
+      ["content"],
+    );
+  }
 
   const record = await collectEditableRecord(db, userId);
   const bad = badCitations(citedFactIds(content), record);

@@ -22,6 +22,7 @@
  * - **Nothing here logs content.** stdout is the protocol on stdio; the one log
  *   line goes to stderr and carries a tool name and nothing else.
  */
+import { businessLineWarnings } from "~/render/shokumu";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -328,7 +329,7 @@ export function createTrackRecordServer(db: Db, userId: string): McpServer {
                 hasPhoto: await hasProfilePhoto(db, userId),
                 tailored: tailoring ? { motivationNote: tailoring.application?.motivationNote ?? null } : null,
               })
-            : []),
+            : businessLineWarnings(inputs.spec)),
         ];
         return ok({
           proposalId,

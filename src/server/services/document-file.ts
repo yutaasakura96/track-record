@@ -305,7 +305,7 @@ export async function collectJapaneseEmployers(db: Db, userId: string): Promise<
       employmentType: employers.employmentType,
       startedOn: employers.startedOn,
       endedOn: employers.endedOn,
-      businessDescription: employers.businessDescription,
+      businessLineJa: employers.businessLineJa,
       capitalYen: employers.capitalYen,
       headcount: employers.headcount,
     })

@@ -266,3 +266,18 @@ export function withTechStacks(
   if (!placed) out.push(...sections);
   return { sections: out };
 }
+
+/* ------------------------------------------------------------- warnings */
+
+/**
+ * One advisory per employer the 職務経歴書 includes with no confirmed 事業内容
+ * line (issue #177). Never blocking: the employer prints without the row, and
+ * the author adds the line once, on the career timeline. Names come from the
+ * record; nothing here quotes a fact.
+ */
+export function businessLineWarnings(spec: Pick<RenderSpec, "kind" | "employers">): string[] {
+  if (spec.kind !== "shokumu_keirekisho") return [];
+  return spec.employers
+    .filter((e) => !e.businessLineJa?.trim())
+    .map((e) => `${e.name} has no 事業内容 line, so the 職務経歴書 prints none under it. Add one to the employer on the career timeline.`);
+}
