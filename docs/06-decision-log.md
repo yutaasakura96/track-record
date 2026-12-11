@@ -8640,3 +8640,41 @@ part of this.
   the refusal over a placeholder phone and address, and the Country field on the education form.
 - **Revisit if:** a Technologies line runs past one line in a real file, or a context line repeats
   a bullet in a real proposal.
+
+### [2026-12-11] The 履歴書 derives 契約期間満了 and 昇進 rows; the story's closing chapters are tables
+
+- **Context:** the last of #177's template items (2026-12-11 above lists them as not done). The
+  履歴書 printed a reason on a 退社 row only when one was stored, so an ended contract read
+  「株式会社X　退社」 where the convention is 「契約期間満了のため退職」. A later role at the same
+  employer printed nothing, though a 履歴書 dates a promotion as a row of its own. The story's
+  anchors and routing chapters, written as rows, printed as paragraphs with the label and values
+  run together by ` · `, `｜` or `→`: a wall of text where the reader wants a table.
+- **Decision:** an ended `contract` or `dispatch` employment with no `leaving_reason_ja` leaves
+  「契約期間満了のため退職」. A stored reason still wins, so a fixed-term job left early says why in
+  the author's words. Nothing else is derived, and 一身上の都合 is still never a default: it states a
+  voluntary departure. The derived row keeps 退職, as the convention writes it, while a stored
+  reason keeps closing in 退社 as before.
+- **Decision:** each role after the entry role is a dated 「<title>に昇進」 row between the 入社
+  and 退社 rows, `title_ja` first and `shokushu_ja` as the fallback. The record has no column that
+  says a role change was a promotion rather than a transfer. A later role is therefore taken as
+  one only when its title differs from the one before it. A role with no title, or dated in or
+  before the 入社 month or after the employment ended, is left out rather than placed on a guess.
+  The employer is not repeated, because the 入社 row above names it.
+- **Decision:** a story's anchors and routing rows are split into two cells when the document is
+  assembled (`src/render/story-table.ts`), never when it is stored. The first bar (`｜` or `|`)
+  divides them. A row with no bar divides at its earliest `→` or colon, and a row with no divider
+  is all text in the right cell. The version keeps the text as written, so a story accepted
+  before this sets as a table too. Both stories get the table in the `.docx`, the Markdown and the
+  page (`cells`, the screen pattern of 2026-12-11), and the Japanese one in the PDF builder too,
+  though neither story is offered as a PDF. The routing table's label is a question and gets half
+  the width; the anchors label keeps the skills table's column. The register now asks for one
+  bar per row, so new rows divide where the writer meant them to.
+- **Verified:** `tests/rirekisho-rows.test.ts` (the derived reason by employment type, a stored
+  reason winning, 昇進 rows and their exclusions and interleaving), `tests/japanese-download.test.ts`
+  (the 昇進 row in a downloaded 履歴書 PDF), `tests/story-table.test.ts` (the split, and the
+  table in every format of both stories) and `tests/japanese-pdf.test.ts` (the table in the PDF).
+  In a browser against `track_record_e2e` with invented data: the 履歴書 PDF with
+  「契約期間満了のため退職」 and 「テックリードに昇進」, both stories' tables on the page with and
+  without tracing and on a phone, and the Japanese story's `.docx` opened in Word.
+- **Revisit if:** the author records a role change that was not a promotion. That needs a column
+  on `roles` saying so, not a guess from titles.

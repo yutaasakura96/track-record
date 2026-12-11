@@ -142,10 +142,12 @@ export async function collectRirekishoRecord(
 
   // Every role, ascending, so the FIRST one found for an employer is the one
   // held on entry — the 職種 the 入社 row names (`docs/04` §4). A later
-  // promotion's 職種 in that sentence would be a misstatement about when.
+  // promotion's 職種 in that sentence would be a misstatement about when; each
+  // later role is a 昇進 row of its own instead (issue #177).
   const roleRows = await db
     .select({
       employerId: roles.employerId,
+      titleJa: roles.titleJa,
       shokushuJa: roles.shokushuJa,
       startedOn: roles.startedOn,
     })
@@ -154,8 +156,12 @@ export async function collectRirekishoRecord(
     .orderBy(asc(roles.startedOn), asc(roles.id));
 
   const entryRole = new Map<string, string | null>();
+  const rolesOf = new Map<string, { title: string | null; startedOn: string }[]>();
   for (const role of roleRows) {
     if (!entryRole.has(role.employerId)) entryRole.set(role.employerId, role.shokushuJa);
+    const held = rolesOf.get(role.employerId) ?? [];
+    held.push({ title: role.titleJa ?? role.shokushuJa, startedOn: role.startedOn });
+    rolesOf.set(role.employerId, held);
   }
 
   const certificationRows = await db
@@ -196,6 +202,8 @@ export async function collectRirekishoRecord(
       startedOn: e.startedOn,
       endedOn: e.endedOn,
       leavingReasonJa: e.leavingReasonJa,
+      employmentType: e.employmentType,
+      roles: rolesOf.get(e.id) ?? [],
     })),
     certifications: certificationRows.map((c) => ({
       name: c.name,
