@@ -25,7 +25,7 @@
  *     file, a Markdown download and a sent copy's page are all written from,
  *     so the three cannot disagree.
  */
-import type { RenderSpec } from "~/model/types";
+import type { RenderFact, RenderSpec } from "~/model/types";
 import { leavesOutEducation, studiedText } from "~/shared/education";
 import { autoCuratedSkills, curationForRender, skillKey, type CuratedGroup } from "~/shared/skills";
 import { type Block, type RenderContent, type RenderSection } from "~/shared/render-content";
@@ -34,6 +34,7 @@ import { employerChapterKey, employerIdOfChapter } from "./chapters";
 import { documentFilename, tokyoDay } from "./filename";
 import { identityLines, type RenderIdentity } from "./identity";
 import { hasJapaneseScript } from "./language";
+import { curatedStackFilter, rankStack } from "./tech-stack";
 import type { SentPage } from "./sent-page";
 import { isExpired } from "./shikaku";
 
@@ -95,20 +96,45 @@ export function bulletBudget(position: number, endedOn: string | null, today: st
  *
  */
 function resumeSectionPlan(spec: Pick<RenderSpec, "employers" | "projects">) {
-  const planned: { key: string; heading: string; kind: Block["kind"] }[] = [
-    { key: SUMMARY_KEY, heading: "Summary", kind: "paragraph" },
-    ...spec.employers.map((e) => ({ key: employerChapterKey(e.id), heading: e.name, kind: "bullet" as const })),
-    ...spec.projects
-      .filter((p) => p.employerId === null)
-      .map((p) => ({ key: projectKey(p.id), heading: p.name, kind: "bullet" as const })),
-    { key: OTHER_PROJECTS_KEY, heading: "Projects", kind: "bullet" },
+  const planned: { key: string; heading: string }[] = [
+    { key: SUMMARY_KEY, heading: "Summary" },
+    ...spec.employers.map((e) => ({ key: employerChapterKey(e.id), heading: e.name })),
+    ...spec.projects.filter((p) => p.employerId === null).map((p) => ({ key: projectKey(p.id), heading: p.name })),
+    { key: OTHER_PROJECTS_KEY, heading: "Projects" },
   ];
   return planned;
 }
 
+/** The label of the row code adds at the end of an employer's section (issue #177). */
+export const TECHNOLOGIES_LABEL = "Technologies";
+const TECHNOLOGIES_PREFIX = `${TECHNOLOGIES_LABEL}: `;
+
+/** At most this many on one Technologies line: one line on the page, where the 職務経歴書's row has twelve. */
+export const RESUME_TECHNOLOGIES_CAP = 8;
+
+const isTechnologiesRow = (block: Pick<Block, "kind" | "text">): boolean =>
+  block.kind === "row" && block.text.startsWith(TECHNOLOGIES_PREFIX);
+
+/**
+ * Whether one section's blocks are the shape its key allows. The summary is
+ * paragraphs. An employer's section is an optional one-sentence context
+ * paragraph first, then bullets, then at most the one Technologies row code
+ * adds; a version written before either existed is bullets alone, which fits.
+ * Every other section is bullets.
+ */
+function blocksFit(key: string, blocks: readonly Pick<Block, "kind" | "text">[]): boolean {
+  if (key === SUMMARY_KEY) return blocks.every((b) => b.kind === "paragraph");
+  if (employerIdOfChapter(key) === null) return blocks.every((b) => b.kind === "bullet");
+  let at = 0;
+  if (blocks[at]?.kind === "paragraph") at++;
+  while (blocks[at]?.kind === "bullet") at++;
+  if (blocks[at] && isTechnologiesRow(blocks[at]!)) at++;
+  return at === blocks.length;
+}
+
 function validateResumeSectionShape(
   content: RenderContent,
-  planned: ReturnType<typeof resumeSectionPlan>,
+  planned: readonly { key: string }[],
   legacyKeys: Set<string> = new Set(),
 ): void {
   const byKey = new Map(planned.map((section) => [section.key, section]));
@@ -116,7 +142,7 @@ function validateResumeSectionShape(
   for (const section of content.sections) {
     const expected = byKey.get(section.key);
     if (seen.has(section.key) || (!expected && !legacyKeys.has(section.key)) ||
-      (expected && section.blocks.some((block) => block.kind !== expected.kind)) ||
+      (expected && !blocksFit(section.key, section.blocks)) ||
       (section.key === "experience" && section.blocks.some((block) => block.kind === "row"))) {
       throw new Error(`Invalid résumé section ${section.key}.`);
     }
@@ -126,9 +152,6 @@ function validateResumeSectionShape(
     throw new Error("The résumé needs a Summary paragraph.");
   }
 }
-
-const sectionKind = (key: string): Block["kind"] =>
-  key === SUMMARY_KEY ? "paragraph" : "bullet";
 
 const isCurrentSectionKey = (key: string): boolean =>
   key === SUMMARY_KEY || key === OTHER_PROJECTS_KEY ||
@@ -145,21 +168,20 @@ export function validateResumeEditShape(content: RenderContent, previous: Render
   if (content.sections.length !== previous.sections.length) {
     throw new Error("A résumé edit must keep its sections.");
   }
+  // A block keeps its kind: a bullet edited into the context paragraph, or the
+  // other way, is a different document, not a corrected word.
+  const previousBlocks = new Map(previous.sections.flatMap((section) => section.blocks.map((block) => [block.id, block.kind] as const)));
+  for (const section of content.sections) {
+    for (const block of section.blocks) {
+      const kind = previousBlocks.get(block.id);
+      if (kind && kind !== block.kind) throw new Error(`Invalid résumé section ${section.key}.`);
+    }
+  }
   if (isOlderVersion(previous)) {
     validateResumeSectionShape(content, [], previousKeys);
-    const previousBlocks = new Map(previous.sections.flatMap((section) => section.blocks.map((block) => [block.id, block.kind] as const)));
-    for (const section of content.sections) {
-      for (const block of section.blocks) {
-        const kind = previousBlocks.get(block.id);
-        if (kind && kind !== block.kind) throw new Error(`Invalid résumé section ${section.key}.`);
-      }
-    }
     return;
   }
-  validateResumeSectionShape(
-    content,
-    [...previousKeys].map((key) => ({ key, heading: "", kind: sectionKind(key) })),
-  );
+  validateResumeSectionShape(content, [...previousKeys].map((key) => ({ key })));
 }
 
 /**
@@ -172,10 +194,7 @@ export function validateResumeEditShape(content: RenderContent, previous: Render
 function isOlderVersion(version: RenderContent): boolean {
   if (version.sections.some((section) => !isCurrentSectionKey(section.key))) return true;
   try {
-    validateResumeSectionShape(
-      version,
-      version.sections.map(({ key }) => ({ key, heading: "", kind: sectionKind(key) })),
-    );
+    validateResumeSectionShape(version, version.sections.map(({ key }) => ({ key })));
     return false;
   } catch {
     return true;
@@ -184,17 +203,30 @@ function isOlderVersion(version: RenderContent): boolean {
 
 export function shapeResumeContent(content: RenderContent, spec: RenderSpec): RenderContent {
   const planned = resumeSectionPlan(spec);
-  validateResumeSectionShape(content, planned);
-  const blocksByKey = new Map(content.sections.map((section) => [section.key, section.blocks]));
+  // The Technologies row is code's (`withResumeTechnologies`): one the model
+  // wrote anyway is dropped unread, as the 職務経歴書 drops its 技術スタック.
+  const written: RenderContent = {
+    sections: content.sections.map((section) =>
+      employerIdOfChapter(section.key) === null ? section : { ...section, blocks: section.blocks.filter((b) => b.kind !== "row") },
+    ),
+  };
+  validateResumeSectionShape(written, planned);
+  const blocksByKey = new Map(written.sections.map((section) => [section.key, section.blocks]));
 
   // An employer over its budget keeps the bullets the model put first, which
-  // the register asks it to lead with. Over-long lines are not cut here: a
-  // bullet shortened by truncation loses its outcome, so they are rewritten
-  // (`resumeOverLimit`, `src/model/generate.ts`) and only then held to the bound.
+  // the register asks it to lead with; the context paragraph is not a bullet
+  // and is not counted. Over-long lines are not cut here: a bullet shortened
+  // by truncation loses its outcome, so they are rewritten (`resumeOverLimit`,
+  // `src/model/generate.ts`) and only then held to the bound.
   const budgetOf = new Map(spec.employers.map((e) => [employerChapterKey(e.id), e.bullets?.max]));
   const sections: RenderSection[] = planned.flatMap(({ key, heading }) => {
-    const max = budgetOf.get(key);
-    const blocks = (blocksByKey.get(key) ?? []).slice(0, max ?? Infinity);
+    const max = budgetOf.get(key) ?? Infinity;
+    const all = blocksByKey.get(key) ?? [];
+    const context = all.filter((b) => b.kind === "paragraph" && key !== SUMMARY_KEY);
+    const rest = all.filter((b) => !(b.kind === "paragraph" && key !== SUMMARY_KEY));
+    const blocks = [...context, ...rest.slice(0, max)];
+    // A context sentence with no bullet under it says nothing about the work.
+    if (key !== SUMMARY_KEY && !blocks.some((b) => b.kind !== "paragraph")) return [];
     return blocks.length === 0 ? [] : [{ key, heading, blocks }];
   });
   for (const project of spec.projects.filter((p) => p.employerId === null)) {
@@ -211,7 +243,7 @@ const wordsOf = (blocks: readonly Block[]) => blocks.flatMap((block) => block.te
 
 /** A line the bound refuses: one bullet, or the whole summary, which the bound counts as one. */
 export type OverLimit =
-  | { kind: "bullet"; sectionKey: string; block: Block }
+  | { kind: "bullet" | "context"; sectionKey: string; block: Block }
   | { kind: "summary"; blocks: Block[] };
 
 /** Every line of `content` over its bound, in document order. */
@@ -227,8 +259,8 @@ export function resumeOverLimit(content: RenderContent): OverLimit[] {
       ];
     }
     return section.blocks
-      .filter((block) => [...block.text].length > BULLET_CHARACTER_LIMIT)
-      .map((block) => ({ kind: "bullet" as const, sectionKey: section.key, block }));
+      .filter((block) => block.kind !== "row" && [...block.text].length > BULLET_CHARACTER_LIMIT)
+      .map((block) => ({ kind: block.kind === "paragraph" ? ("context" as const) : ("bullet" as const), sectionKey: section.key, block }));
   });
 }
 
@@ -242,18 +274,47 @@ export function validateResumeBounds(
   previous?: RenderContent,
 ): void {
   for (const section of content.sections) {
-    const before = previous?.sections.find((row) => row.key === section.key)?.blocks.length;
+    const before = previous?.sections.find((row) => row.key === section.key)?.blocks.filter((block) => block.kind === "bullet").length;
     if (section.key === SUMMARY_KEY && wordsOf(section.blocks) >= SUMMARY_WORD_LIMIT) {
       throw new Error(`The résumé summary must be under ${SUMMARY_WORD_LIMIT} words.`);
     }
-    if (section.blocks.some((block) => [...block.text].length > BULLET_CHARACTER_LIMIT && (block.kind === "bullet" || section.key !== SUMMARY_KEY))) {
+    if (section.blocks.some((block) => block.kind !== "row" && [...block.text].length > BULLET_CHARACTER_LIMIT && (block.kind === "bullet" || section.key !== SUMMARY_KEY))) {
       throw new Error(`Résumé section ${section.key} has a bullet over ${BULLET_CHARACTER_LIMIT} characters.`);
     }
     const employer = employers.find((row) => employerChapterKey(row.id) === section.key);
-    if (employer?.bullets && section.blocks.length > employer.bullets.max && (before === undefined || section.blocks.length > before)) {
+    const bullets = section.blocks.filter((block) => block.kind === "bullet").length;
+    if (employer?.bullets && bullets > employer.bullets.max && (before === undefined || bullets > before)) {
       throw new Error(`Résumé employer ${employer.id} exceeds its bullet budget.`);
     }
   }
+}
+
+/* ---------------------------------------------------------- technologies */
+
+/**
+ * Each employer's section with its Technologies row last: the technologies
+ * the facts its blocks cite name, ranked and filtered as the 職務経歴書's
+ * 技術スタック is (`rankStack`), at most {@link RESUME_TECHNOLOGIES_CAP}, and
+ * never one in Japanese script, which the English résumé refuses. A row
+ * already there is replaced, so settling twice gives the same row. Stored on
+ * the version, so the review, the view and the file agree.
+ */
+export function withResumeTechnologies(
+  content: RenderContent,
+  spec: Partial<Pick<RenderSpec, "curatedSkills">>,
+  facts: readonly Pick<RenderFact, "id" | "technologies">[],
+): RenderContent {
+  const { allowed, names } = curatedStackFilter(spec.curatedSkills);
+  return {
+    sections: content.sections.map((section) => {
+      if (employerIdOfChapter(section.key) === null) return section;
+      const blocks = section.blocks.filter((b) => !isTechnologiesRow(b));
+      const stack = rankStack(blocks, facts, allowed, names, RESUME_TECHNOLOGIES_CAP, (name) => !hasJapaneseScript(name));
+      if (stack === null) return { ...section, blocks };
+      const row: Block = { id: `blk_${crypto.randomUUID()}`, kind: "row", text: `${TECHNOLOGIES_PREFIX}${stack.names.join(", ")}`, factIds: stack.factIds };
+      return { ...section, blocks: [...blocks, row] };
+    }),
+  };
 }
 
 /* ------------------------------------------------------------- the document */
@@ -553,9 +614,12 @@ function experienceBlocks(content: RenderContent, record: ResumeRecord): ResumeB
   const add = (employerId: string, blocks: Written[]) =>
     bulletsByEmployer.set(employerId, [...(bulletsByEmployer.get(employerId) ?? []), ...blocks]);
 
+  // An employer's own section is set out by kind: the context sentence as a
+  // paragraph, the bullets, and the Technologies row as a labelled line.
+  const laidOut = new Map<string, ResumeBlock[]>();
   for (const s of content.sections) {
     const employerId = employerIdOfChapter(s.key);
-    if (employerId !== null) add(employerId, s.blocks.map(written));
+    if (employerId !== null) laidOut.set(employerId, [...(laidOut.get(employerId) ?? []), ...s.blocks.map(employerBlock)]);
   }
 
   const named = record.employers.map((e) => ({ id: e.id, names: [e.name], copy: [] }));
@@ -574,9 +638,15 @@ function experienceBlocks(content: RenderContent, record: ResumeRecord): ResumeB
     return [
       { kind: "entry", lead: e.name, detail: e.city, dates: monthSpan(e.startedOn, e.endedOn) },
       ...(titles ? [{ kind: "subtitle" as const, text: titles }] : []),
+      ...(laidOut.get(e.id) ?? []),
       ...(bulletsByEmployer.get(e.id) ?? []).map(bullet),
     ];
   });
+}
+
+function employerBlock(block: Block): ResumeBlock {
+  if (isTechnologiesRow(block)) return { kind: "labelled", label: TECHNOLOGIES_LABEL, text: block.text.slice(TECHNOLOGIES_PREFIX.length) };
+  return block.kind === "paragraph" ? { kind: "paragraph", ...written(block) } : bullet(written(block));
 }
 
 /**

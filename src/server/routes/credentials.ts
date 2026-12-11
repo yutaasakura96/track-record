@@ -38,6 +38,8 @@ export const educationFields = z.object({
   institutionJa: z.string().trim().nullish(),
   /** 学部・学科 — appears on the 履歴書 closing line. */
   faculty: z.string().trim().nullish(),
+  /** A school abroad's country, in Japanese. Blank is a school in Japan. */
+  countryJa: z.string().trim().nullish().transform((value) => value || null),
   degree: z.string().trim().nullish(),
   fieldOfStudy: z.string().trim().nullish(),
   /**

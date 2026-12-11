@@ -271,6 +271,8 @@ export interface Education {
   institution: string;
   institutionJa: string | null;
   faculty: string | null;
+  /** A school abroad's country, in Japanese; null for a school in Japan. */
+  countryJa: string | null;
   degree: string | null;
   fieldOfStudy: string | null;
   /** Null when the record holds only the month the course finished. */

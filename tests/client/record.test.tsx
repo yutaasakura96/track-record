@@ -214,7 +214,7 @@ describe("the timeline", () => {
     const gap = { after: "2011-03", before: "2015-04", from: "2011-04", to: "2015-03", months: 48 };
     const school: Education = {
       id: "edu-test-school", institution: "Kitamachi High School", institutionJa: null,
-      faculty: null, degree: null, fieldOfStudy: null, startedOn: "2008-04-01",
+      faculty: null, countryJa: null, degree: null, fieldOfStudy: null, startedOn: "2008-04-01",
       endedOn: "2011-03-01", outcome: "graduated", level: "secondary_upper",
     };
     open({ "GET /api/career-timeline": { ...NO_COUNTS, gaps: [gap] } }, [], [], {
@@ -348,6 +348,7 @@ describe("the timeline", () => {
           institution: "Kitamachi High School",
           institutionJa: null,
           faculty: null,
+          countryJa: null,
           degree: null,
           fieldOfStudy: null,
           startedOn: "2008-04-01",
@@ -360,6 +361,7 @@ describe("the timeline", () => {
           institution: "Kitamachi Middle School",
           institutionJa: null,
           faculty: null,
+          countryJa: null,
           degree: null,
           fieldOfStudy: null,
           startedOn: "2005-04-01",
@@ -372,6 +374,7 @@ describe("the timeline", () => {
           institution: "Kitamachi Design Academy",
           institutionJa: null,
           faculty: null,
+          countryJa: null,
           degree: null,
           fieldOfStudy: null,
           startedOn: "2011-04-01",

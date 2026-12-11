@@ -68,6 +68,11 @@ export interface RirekishoEducation {
   institutionJa: string | null;
   /** 学部・学科・専攻, appended to the institution on both rows. */
   faculty: string | null;
+  /**
+   * The country of a school abroad, in Japanese, printed before the school.
+   * Null or absent for a school in Japan, which prints as it always has.
+   */
+  countryJa?: string | null;
   /** Null on a record the author holds only as a completion month. */
   startedOn: string | null;
   endedOn: string | null;
@@ -89,8 +94,6 @@ export interface RirekishoEducation {
  */
 export interface RirekishoEmployer {
   nameJa: string;
-  /** e.g. 小売業. Omitted from the row when null. */
-  industryJa: string | null;
   /** 職種 of the entry role. Omitted from the row when null. */
   shokushuJa: string | null;
   startedOn: string;
@@ -150,9 +153,30 @@ function isCredentialCourse(e: RirekishoEducation): boolean {
   return e.outcome === "completed" || e.outcome === "graduated";
 }
 
-/** `institution` (or its Japanese form) with the faculty appended. */
+/**
+ * The school type a Japanese reader decodes 学歴 by, for a school abroad whose
+ * name does not already say it. A vocational programme abroad is not a
+ * 専門学校 and gets no type; a row with no level gets none either.
+ */
+const SCHOOL_TYPE: Partial<Record<EducationLevel, string>> = {
+  secondary_lower: "中学校",
+  secondary_upper: "高等学校",
+  tertiary: "大学",
+  postgraduate: "大学院",
+};
+
+/**
+ * `institution` (or its Japanese form) with the faculty appended. A school
+ * abroad is led by its country and, when its name does not say it, followed
+ * by its type in brackets: 「米国　Lakeview High School（高等学校）」 (issue
+ * #177). The type is the record's `level`, never read from the name.
+ */
 function institutionText(e: RirekishoEducation): string {
-  return join(e.institutionJa ?? e.institution, e.faculty);
+  const name = e.institutionJa ?? e.institution;
+  const country = e.countryJa?.trim() || null;
+  const type = country && e.level ? SCHOOL_TYPE[e.level] : undefined;
+  const typed = type && !name.endsWith(type) && !(type === "大学" ? /大学(?!院)/u.test(name) : name.includes(type)) ? `${name}（${type}）` : name;
+  return join(country, typed, e.faculty);
 }
 
 /**
@@ -195,8 +219,10 @@ export function educationRows(educations: RirekishoEducation[]): DerivedRow[] {
  * employer. Two employments that overlap interleave, which is what the author's
  * file does and what the convention requires: the table is a chronology.
  *
- * The 入社 row is `employer　industry　職種として入社`, with the industry and
- * the 職種 each omitted when the record has none. The 退社 row is
+ * The 入社 row is `employer　職種として入社`, with the 職種 omitted when the
+ * record has none. The industry is not printed: a 職歴 row names the company
+ * and what the author joined as, and 「株式会社アオゾラ　運輸業　…」 reads as part
+ * of the company's name (issue #177). The 退社 row is
  * {@link leavingText}. `現在に至る` is undated and last, above the template's
  * `以上`, because it states that the chronology runs to today rather than
  * stopping at a date.
@@ -206,7 +232,7 @@ export function employmentRows(employers: RirekishoEmployer[]): DerivedRow[] {
 
   for (const e of employers) {
     const entry = e.shokushuJa === null ? "入社" : `${e.shokushuJa}として入社`;
-    rows.push(row(e.startedOn, join(e.nameJa, e.industryJa, entry)));
+    rows.push(row(e.startedOn, join(e.nameJa, entry)));
 
     if (e.endedOn !== null) rows.push(row(e.endedOn, leavingText(e)));
   }

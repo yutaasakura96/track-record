@@ -692,6 +692,12 @@ export const educations = pgTable("educations", {
   institutionJa: text("institution_ja"),
   /** 学部・学科 — appears on the 履歴書 closing line. */
   faculty: text("faculty"),
+  /**
+   * The country of a school outside Japan, in Japanese (米国, オーストラリア).
+   * Null for a school in Japan. A Japanese reader places a 学歴 row by its
+   * country and its school type, and a Latin name gives neither (issue #177).
+   */
+  countryJa: text("country_ja"),
   degree: text("degree"),
   fieldOfStudy: text("field_of_study"),
   /**
