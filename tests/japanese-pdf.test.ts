@@ -235,3 +235,23 @@ describe("the 履歴書's PDF", () => {
     expect(await images(withPhoto)).toBeGreaterThan(0);
   });
 });
+
+/** The story's closing chapters (issue #177): a table in the PDF too, the routing label column wider. */
+describe("a story table in the PDF", () => {
+  it("draws each row's label left of its text, further right for routing", async () => {
+    const content: RenderContent = {
+      sections: [
+        { key: "anchors", heading: "数字の拠り所", blocks: [{ id: "a", kind: "row", text: "架空ペイ株式会社｜締め処理を5日から2日に短縮", factIds: [] }] },
+        { key: "routing", heading: "質問の行き先", blocks: [{ id: "r", kind: "row", text: "なぜ転職したのですか？｜架空の章", factIds: [] }] },
+      ],
+    };
+    const doc = assembleJapanese({ kind: "career_story_ja", content, identity: IDENTITY, today: "2026-10-23", employers: EMPLOYERS });
+    const bytes = await japanesePdf(doc, METADATA);
+    const { items } = await extractTextItems(bytes.slice());
+    const at = (text: string) => items[0]!.find((i) => i.str.includes(text))!;
+    expect(at("架空ペイ株式会社").x).toBeLessThan(at("締め処理").x);
+    expect(at("なぜ転職").x).toBeLessThan(at("架空の章").x);
+    expect(at("架空の章").x).toBeGreaterThan(at("締め処理").x + 50);
+    expect(await extractText(bytes.slice(), { mergePages: true }).then((r) => r.text)).not.toContain("｜");
+  });
+});

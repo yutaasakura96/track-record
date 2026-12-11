@@ -6,6 +6,7 @@
  */
 import type { RenderContent, RenderKind } from "~/shared/render-content";
 import { documentDate, identityLines, type RenderIdentity } from "./identity";
+import { isStoryTable, storyRowCells } from "./story-table";
 
 export function toMarkdown(
   content: RenderContent,
@@ -25,6 +26,17 @@ export function toMarkdown(
   for (const section of content.sections) {
     if (section.blocks.length === 0) continue;
     lines.push(`## ${section.heading}`, "");
+    if (isStoryTable(kind, section.key)) {
+      // The story's closing chapters as the tables they are (`./story-table.ts`).
+      const cell = (text: string) => text.replace(/\|/g, "\\|").replace(/\n/g, " ");
+      lines.push("| | |", "| --- | --- |");
+      for (const block of section.blocks) {
+        const [label, text] = storyRowCells(block.text);
+        lines.push(`| ${label ? `**${cell(label)}**` : ""} | ${cell(text)} |`);
+      }
+      lines.push("");
+      continue;
+    }
     for (const block of section.blocks) {
       lines.push(block.kind === "bullet" ? `- ${block.text}` : block.text, "");
     }
