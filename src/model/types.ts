@@ -232,6 +232,8 @@ export interface RenderSpec {
     id: string;
     institution: string;
     faculty: string | null;
+    /** A school abroad's country, in Japanese. Set on the Japanese renders alone; null for a school in Japan. */
+    countryJa?: string | null;
     degree: string | null;
     fieldOfStudy: string | null;
     /** Null when the record holds only the month the course finished. */
@@ -377,7 +379,8 @@ export interface CaptureContext {
  */
 export interface LineToShorten {
   id: string;
-  kind: "bullet" | "summary";
+  /** `context` is the one sentence that opens an employer's section, before its bullets. */
+  kind: "bullet" | "context" | "summary";
   text: string;
   limit: string;
   facts: { id: string; claim: string; restricted: boolean }[];

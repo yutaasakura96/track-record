@@ -73,7 +73,6 @@ const RECORD: RirekishoRecord = {
   employers: [
     {
       nameJa: "架空株式会社",
-      industryJa: "架空業",
       shokushuJa: "架空職",
       startedOn: "2093-04-01",
       endedOn: null,
@@ -224,7 +223,7 @@ describe("the three tables", () => {
       "架空大学　架空学部　卒業",
     ]);
     expect(filled.shokureki.map((r) => r.text)).toEqual([
-      "架空株式会社　架空業　架空職として入社",
+      "架空株式会社　架空職として入社",
       "現在に至る",
     ]);
     expect(filled.shikaku.map((r) => r.text)).toEqual(["架空技術者試験　合格"]);
@@ -349,14 +348,14 @@ describe("an explained gap in 学歴・職歴", () => {
     ...RECORD,
     employers: [
       { ...RECORD.employers[0]!, endedOn: "2096-01-01", leavingReasonJa: "一身上の都合により" },
-      { nameJa: "架空商事株式会社", industryJa: null, shokushuJa: null, startedOn: "2096-07-01", endedOn: null, leavingReasonJa: null },
+      { nameJa: "架空商事株式会社", shokushuJa: null, startedOn: "2096-07-01", endedOn: null, leavingReasonJa: null },
     ],
     gapNotes: [{ fromOn: "2096-02-01", toOn: "2096-06-01", text: "資格取得のため学習" }],
   };
 
   it("is a row under the 退社 line, its months in its text and its date cells empty", () => {
     expect(data({ record: JOB_GAP }).shokureki).toEqual([
-      { year: "2093", month: "4", text: "架空株式会社　架空業　架空職として入社" },
+      { year: "2093", month: "4", text: "架空株式会社　架空職として入社" },
       { year: "2096", month: "1", text: "一身上の都合により退社" },
       { year: "", month: "", text: "※2096年2月〜2096年6月　資格取得のため学習" },
       { year: "2096", month: "7", text: "架空商事株式会社　入社" },

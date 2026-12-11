@@ -32,7 +32,7 @@ export interface SentPage {
   headline?: string;
   /** The lines under the name, as the file carried them. */
   contact: string[];
-  sections: { heading: string; blocks: { kind: BlockKind; text: string; factIds?: string[] }[] }[];
+  sections: { heading: string; blocks: PageLine[] }[];
   /**
    * A 履歴書's form as its file lays it out, read back out of the file
    * (`./sheet.ts`). Set only for a 履歴書; the screen shows it in place of
@@ -40,6 +40,19 @@ export interface SentPage {
    */
   sheet?: Sheet;
   readFailure?: "original_file_unreadable";
+}
+
+/**
+ * One line of a page. `cells` is set on a row of a two-column table — the
+ * laid-out 職務経歴書's skills, label | description — so the screen can set
+ * the table as the file does; `text` still reads `label：description`, which
+ * is what a page stored before cells existed holds, and what it still shows.
+ */
+export interface PageLine {
+  kind: BlockKind;
+  text: string;
+  factIds?: string[];
+  cells?: [string, string];
 }
 
 const sectionsOf = (content: RenderContent, citations: boolean): SentPage["sections"] =>
@@ -63,11 +76,20 @@ export function japaneseSentPage(doc: JapaneseDocument, citations = false): Sent
     contact: doc.contact,
     sections: doc.sections.map((section) => ({
       heading: section.heading,
-      blocks: section.blocks.flatMap(blockLines).map((block) => ({
-        kind: block.kind,
-        text: block.text,
-        ...(citations ? { factIds: block.factIds } : {}),
-      })),
+      blocks: section.blocks.flatMap((block): PageLine[] =>
+        block.kind === "table"
+          ? blockLines(block).map((line, index) => ({
+              kind: line.kind,
+              text: line.text,
+              ...(citations ? { factIds: line.factIds } : {}),
+              cells: [block.rows[index]!.label, block.rows[index]!.text],
+            }))
+          : blockLines(block).map((line) => ({
+              kind: line.kind,
+              text: line.text,
+              ...(citations ? { factIds: line.factIds } : {}),
+            })),
+      ),
     })),
   };
 }

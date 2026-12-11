@@ -45,7 +45,6 @@ function education(over: Partial<RirekishoEducation> = {}): RirekishoEducation {
 function employer(over: Partial<RirekishoEmployer> = {}): RirekishoEmployer {
   return {
     nameJa: "架空株式会社",
-    industryJa: "架空製造業",
     shokushuJa: "架空技術者",
     startedOn: "2089-04-01",
     endedOn: "2095-03-01",
@@ -143,24 +142,48 @@ describe("学歴 rows", () => {
   });
 });
 
+describe("a school abroad (issue #177)", () => {
+  const texts = (e: RirekishoEducation) => educationRows([e]).map((r) => r.text);
+
+  it("leads with its country and names its type when the name does not", () => {
+    expect(texts(education({ institution: "Kakuu Ridge High School", countryJa: "架空国", level: "secondary_upper", startedOn: "2081-09-01", endedOn: "2084-06-01" }))).toEqual([
+      `架空国${SEP}Kakuu Ridge High School（高等学校）${SEP}入学`,
+      `架空国${SEP}Kakuu Ridge High School（高等学校）${SEP}卒業`,
+    ]);
+    expect(texts(education({ institution: "University of Kakuu", faculty: "Faculty of Imaginary Studies", countryJa: "架空国" }))[1]).toBe(
+      `架空国${SEP}University of Kakuu（大学）${SEP}Faculty of Imaginary Studies${SEP}卒業`,
+    );
+    expect(texts(education({ institution: "University of Kakuu", countryJa: "架空国", level: "postgraduate", startedOn: null }))).toEqual([
+      `架空国${SEP}University of Kakuu（大学院）${SEP}卒業`,
+    ]);
+  });
+
+  it("adds no type the Japanese name already says, and none for a programme or an unstated level", () => {
+    expect(texts(education({ institution: "Kakuu University", institutionJa: "架空大学", countryJa: "架空国", startedOn: null }))).toEqual([`架空国${SEP}架空大学${SEP}卒業`]);
+    expect(texts(education({ institution: "Kakuu University", institutionJa: "架空大学", countryJa: "架空国", level: "postgraduate", startedOn: null }))).toEqual([`架空国${SEP}架空大学（大学院）${SEP}卒業`]);
+    expect(texts(education({ institution: "Kakuu School", countryJa: "架空国", level: null, startedOn: null }))).toEqual([`架空国${SEP}Kakuu School${SEP}卒業`]);
+    expect(texts(education({ institution: "Kakuu Bootcamp", countryJa: "架空国", level: "vocational", outcome: "withdrawn", startedOn: null }))).toEqual([`架空国${SEP}Kakuu Bootcamp${SEP}中退`]);
+  });
+
+  it("prints a school in Japan as before", () => {
+    expect(texts(education({ institution: "架空大学", startedOn: null }))).toEqual([`架空大学${SEP}卒業`]);
+    expect(texts(education({ institution: "Kakuu University", countryJa: "  ", startedOn: null }))).toEqual([`Kakuu University${SEP}卒業`]);
+  });
+});
+
 describe("職歴 rows", () => {
-  it("opens with employer, industry and the entry 職種", () => {
+  it("opens with the employer and the entry 職種, and no industry (issue #177)", () => {
     const rows = employmentRows([employer()]);
     expect(rows[0]).toEqual({
       year: "2089",
       month: "4",
-      text: `架空株式会社${SEP}架空製造業${SEP}架空技術者として入社`,
+      text: `架空株式会社${SEP}架空技術者として入社`,
     });
-  });
-
-  it("omits an industry the record does not hold", () => {
-    const rows = employmentRows([employer({ industryJa: null })]);
-    expect(rows[0]?.text).toBe(`架空株式会社${SEP}架空技術者として入社`);
   });
 
   it("falls back to a bare 入社 when no 職種 is recorded", () => {
     const rows = employmentRows([employer({ shokushuJa: null })]);
-    expect(rows[0]?.text).toBe(`架空株式会社${SEP}架空製造業${SEP}入社`);
+    expect(rows[0]?.text).toBe(`架空株式会社${SEP}入社`);
   });
 
   /**
@@ -205,7 +228,7 @@ describe("職歴 rows", () => {
   it("gives the current employer no 退社 row and closes with 現在に至る", () => {
     const rows = employmentRows([employer({ endedOn: null })]);
     expect(texts(rows)).toEqual([
-      `架空株式会社${SEP}架空製造業${SEP}架空技術者として入社`,
+      `架空株式会社${SEP}架空技術者として入社`,
       "現在に至る",
     ]);
     expect(rows[1]).toEqual({ year: "", month: "", text: CURRENT_EMPLOYMENT });
@@ -237,8 +260,8 @@ describe("職歴 rows", () => {
       employer({ nameJa: "架空二社", startedOn: "2095-05-01", endedOn: "2099-03-01" }),
     ]);
     expect(texts(rows)).toEqual([
-      `架空一社${SEP}架空製造業${SEP}架空技術者として入社`,
-      `架空二社${SEP}架空製造業${SEP}架空技術者として入社`,
+      `架空一社${SEP}架空技術者として入社`,
+      `架空二社${SEP}架空技術者として入社`,
       "一身上の都合により退社",
       "一身上の都合により退社",
     ]);

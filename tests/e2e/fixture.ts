@@ -24,7 +24,7 @@ export const PROFILE = {
   "めい · Given name (kana)": "ようすけ",
   "Name in Latin script": "Yosuke Aoki",
   "生年月日 · Date of birth": "1994-11-17",
-  "電話番号 · Phone": "080-0000-0000",
+  "電話番号 · Phone": "080-0000-1234",
   "メールアドレス · Email": "yosuke@example.invalid",
   "郵便番号 · Postal code": "150-0001",
   "住所 · Address": "東京都渋谷区神宮前0-0-0",

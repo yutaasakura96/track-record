@@ -6,6 +6,7 @@
  * fork the waiting-proposal rule, the profile gate, the unique-index race or
  * the staleness arithmetic. Every query filters by `user_id`.
  */
+import { placeholderFields, placeholderMessage } from "~/shared/placeholder-pii";
 import { and, desc, eq, getTableColumns, ne, sql } from "drizzle-orm";
 import { applications, facts, profiles, renderProposals, renderVersions, renders } from "../db/schema";
 import { ApiError, preconditionFailed, violatesUnique } from "../http/errors";
@@ -329,6 +330,11 @@ export async function requireProfile(db: Db, userId: string, kind: RenderKind) {
     );
   }
   if (!profile) throw preconditionFailed(`A ${RENDER_TITLE[kind]} cannot be generated without a profile.`, ["profile"]);
+  // A filler where a real value belongs (issue #177): refused, never printed.
+  if (kind === "rirekisho") {
+    const fillers = placeholderFields(profile);
+    if (fillers.length > 0) throw preconditionFailed(placeholderMessage(fillers), fillers);
+  }
   return profile;
 }
 

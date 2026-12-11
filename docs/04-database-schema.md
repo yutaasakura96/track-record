@@ -204,7 +204,7 @@ each only when filled (decision log, 2026-10-18).
 | `name_ja` | text | no | — | 株式会社… |
 | `name_latin` | text | yes | `null` | For the English résumé |
 | `business_description` | text | yes | `null` | 事業内容 — the 職務経歴書 paragraph |
-| `industry_ja` | text | yes | `null` | e.g. 小売業 — appears in the 履歴書 職歴 line |
+| `industry_ja` | text | yes | `null` | e.g. 小売業. Sent to the generation prompts; not printed in the 履歴書 職歴 row since issue #177 |
 | `city` | text | yes | `null` | In English, e.g. `Tokyo`. The English résumé's job header prints it. Generation, the page and every download refuse when an included employer has none, or has no titled role; generation also refuses a value in Japanese script. Each message names the employer (#107, `docs/06` 2026-10-22) |
 | `capital_yen` | bigint | yes | `null` | **資本金**, in yen |
 | `headcount` | integer | yes | `null` | **従業員数** |
@@ -410,6 +410,7 @@ One row per school. **履歴書 学歴 rows derive from this** — two rows per 
 | `institution` | text | no | School or university, as it should appear |
 | `institution_ja` | text | yes | Only when a Japanese form of the name exists |
 | `faculty` | text | yes | 学部・学科 — appears on the 履歴書 卒業 line |
+| `country_ja` | text | yes | A school abroad's country in Japanese (米国). Null for a school in Japan. Leads the 履歴書 学歴 rows (issue #177) |
 | `degree` | text | yes | English résumé only |
 | `field_of_study` | text | yes | English résumé only |
 | `started_on` | date | yes | **入学**. Null when the author records only a graduation month |
@@ -1035,11 +1036,16 @@ grows by about 8 mm. Without a photo the cell is left empty, and the review foot
    A record whose `started_on` is null contributes the closing row only; it does not get an 入学 row
    with a guessed month, and it is not dropped. A record whose `outcome` is **`expected`** is the
    mirror case: it contributes the **入学 row alone, marked `入学（在学中）`**. Its `ended_on` is an
-   expectation rather than an event, and the author's file prints no closing row against it
+   expectation rather than an event, and the author's file prints no closing row against it.
+   A school abroad (`country_ja` set) is led by its country and, when its name does not already
+   say it, followed by its school type from `level` in brackets: 「米国　Lakeview High School（高等学校）」.
+   `secondary_lower` is 中学校, `secondary_upper` 高等学校, `tertiary` 大学, `postgraduate` 大学院; a
+   vocational programme and a row with no level get no type
 4. Centred header row `職歴` · **template furniture**
 5. Per employer, chronological ascending: an **入社** row reading
-   **`name_ja` + `industry_ja` + `<職種>として入社`**, where the 職種 is the `shokushu_ja` of the role
-   held **on entry**, and `industry_ja` and the 職種 are each dropped when the record has none; and,
+   **`name_ja` + `<職種>として入社`**, where the 職種 is the `shokushu_ja` of the role held **on
+   entry**, dropped when the record has none. The industry is not printed: beside the company it
+   reads as part of its name (issue #177); and,
    where `ended_on` is set, a **退社** row reading **`<leaving_reason_ja>退社`** — 「一身上の都合により退社」,
    with the employer not repeated, since the 入社 row names it. A reason the author ended in 退職 or
    退社 loses that verb rather than doubling it. A record with **no `leaving_reason_ja` renders

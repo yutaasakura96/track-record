@@ -14,11 +14,11 @@
  * reviewed with.
  */
 import type { RenderFact, RenderSpec } from "~/model/types";
+export { isStackItem, rankStack, curatedStackFilter, type RankedStack } from "./tech-stack";
 import type { Block, RenderContent, RenderSection } from "~/shared/render-content";
 import { leavesOutEducation } from "~/shared/education";
-import { skillDisplayName, skillKey } from "~/shared/skills";
 import { EMPLOYER_CHAPTER_PREFIX, employerChapterKey, employerIdOfChapter } from "./chapters";
-import { TECH_STACK_CAP } from "./skill-lists";
+import { curatedStackFilter, rankStack } from "./tech-stack";
 import { RENDER_DEFINITIONS } from "./spec";
 import { isExpired } from "./shikaku";
 import {
@@ -202,23 +202,9 @@ export function shapeShokumuContent(content: RenderContent, spec: Pick<RenderSpe
 /* --------------------------------------------------------- 技術スタック */
 
 /**
- * Formats, protocols and status codes: what a fact names and no reader counts
- * as a skill. The 2026-11-14 review found CSV, JSON, MIME, DHCP and HTTP 503
- * in every 技術スタック row.
- */
-const NOT_A_STACK_ITEM =
-  /^(?:csv|json|xml|yaml|yml|html|mime|dhcp|dns|tcp|ip|udp|http|https|tls|ssl|rdp|ssh|qr|qrコード|qr ?codes?|pdf|excel|utf-?8|http ?\d{3}|\d{3})$/iu;
-
-export const isStackItem = (technology: string): boolean => {
-  const name = technology.trim();
-  return name !== "" && !NOT_A_STACK_ITEM.test(name) && !/^http\s?\d{3}$/iu.test(name);
-};
-
-/**
- * The 技術スタック row for one employer: the technologies named by the facts
- * its blocks (and its projects' blocks) cite, the most-cited first, each once,
- * at most {@link TECH_STACK_CAP}. Null when they name none. Its factIds are
- * the facts that named a technology it lists.
+ * The 技術スタック row for one employer: {@link rankStack} over the blocks its
+ * section (and its projects' sections) hold, at most {@link TECH_STACK_CAP}.
+ * Its factIds are the facts that named a technology it lists.
  */
 export function techStackRow(
   blocks: readonly Block[],
@@ -226,30 +212,9 @@ export function techStackRow(
   allowed: ReadonlySet<string> | null = null,
   names: ReadonlyMap<string, string> = new Map(),
 ): Block | null {
-  const byId = new Map(facts.map((f) => [f.id, f]));
-  const counted = new Map<string, { name: string; count: number; first: number; factIds: Set<string> }>();
-  let order = 0;
-  for (const block of blocks) {
-    for (const id of block.factIds) {
-      for (const technology of byId.get(id)?.technologies ?? []) {
-        if (!isStackItem(technology)) continue;
-        const key = skillKey(technology);
-        if (key === "" || (allowed !== null && !allowed.has(key))) continue;
-        const entry = counted.get(key) ?? { name: names.get(key) ?? skillDisplayName(technology), count: 0, first: order++, factIds: new Set<string>() };
-        entry.count++;
-        entry.factIds.add(id);
-        counted.set(key, entry);
-      }
-    }
-  }
-  const listed = [...counted.values()].sort((a, b) => b.count - a.count || a.first - b.first).slice(0, TECH_STACK_CAP);
-  if (listed.length === 0) return null;
-  return {
-    id: "",
-    kind: "row",
-    text: `${TECH_STACK_LABEL}${listed.map((t) => t.name).join("、")}`,
-    factIds: [...new Set(listed.flatMap((t) => [...t.factIds]))],
-  };
+  const stack = rankStack(blocks, facts, allowed, names);
+  if (stack === null) return null;
+  return { id: "", kind: "row", text: `${TECH_STACK_LABEL}${stack.names.join("、")}`, factIds: stack.factIds };
 }
 
 /**
@@ -267,10 +232,7 @@ export function withTechStacks(
   spec: Pick<RenderSpec, "employers" | "projects"> & Partial<Pick<RenderSpec, "curatedSkills">>,
   facts: readonly Pick<RenderFact, "id" | "technologies">[],
 ): RenderContent {
-  const curated = spec.curatedSkills?.flatMap((g) => g.skills) ?? null;
-  const allowed = curated === null || curated.length === 0 ? null : new Set(curated.map(skillKey).filter(Boolean));
-  // The author's spelling wins: a fact tagged `Next.js 15` prints as the curated `Next.js`.
-  const names = new Map((curated ?? []).map((name) => [skillKey(name), skillDisplayName(name)] as const).reverse());
+  const { allowed, names } = curatedStackFilter(spec.curatedSkills);
   const stripped = content.sections.map((s) => ({
     ...s,
     blocks: s.blocks.filter((b) => !(b.kind === "row" && b.text.startsWith(TECH_STACK_LABEL))),

@@ -88,13 +88,13 @@ const SCREENING_BULLET_RULES = `Two rules every bullet answers to, checked acros
 
 const RESUME_REGISTER = `Write the summary and the bullets of a résumé for a technical audience reading in English, and nothing else.
 
-The rest of the page is not yours to write. The name and contact line, each employer's name, city, dates and titles, the skills, the education, the certifications and the languages are all filled in from the record when the file is built. Do not write any of them, and do not restate them in a bullet or in the summary.
+The rest of the page is not yours to write. The name and contact line, each employer's name, city, dates and titles, each employer's Technologies line, the skills, the education, the certifications and the languages are all filled in from the record when the file is built. Do not write any of them, and do not restate them in a bullet or in the summary.
 
 ${ENGLISH_FROM_A_BILINGUAL_RECORD}
 
 Sections, in this order, omitting any with nothing behind it:
 - "summary": one paragraph of under 50 words — what the author does, and the strongest evidence for it. It names no employer, lists no certification, gives no language score and does not retell the employment history. key "summary".
-- One section per employer in the Employers list, in the order that list gives, and no employer that is not on it. Its key is "employer:" followed by that employer's id, exactly as the list gives it. Blocks are bullets and nothing else: no line naming the employer, the title or the dates, which are printed above the bullets from the record. The heading is the employer's name.
+- One section per employer in the Employers list, in the order that list gives, and no employer that is not on it. Its key is "employer:" followed by that employer's id, exactly as the list gives it. The first block may be one paragraph, the context line: one sentence of under 25 words saying what the employer, or the client programme the work served, does and what the author's work there was for, so a reader knows what the bullets are about. Write it from the employer's industry and business description and the facts, plainly: no figure no fact states, no promotional wording, and a restricted client generalised as in a bullet. It states no outcome of the author's; outcomes are the bullets'. Leave it out when nothing given says what the employer does. Every other block is a bullet: no line naming the employer, the title or the dates, which are printed above the bullets from the record, and no technology list. The heading is the employer's name.
 - One section per independent project in the Projects list — a project marked independent. Its key is "project:" followed by that project's id. One or two bullets. The heading is the project's name.
 - "projects": independent work that has no project in the list — facts that carry no employer and describe work outside employment. Bullets. key "projects".
 

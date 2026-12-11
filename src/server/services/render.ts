@@ -47,7 +47,7 @@ import {
   recordRowDefectReason,
   type JapaneseDefect,
 } from "~/render/japanese";
-import { bulletBudget, rankedSkills } from "~/render/resume";
+import { bulletBudget, rankedSkills, withResumeTechnologies } from "~/render/resume";
 import { boundShokumuLists } from "~/render/skill-lists";
 import { PROSE_SECTION_KEYS, careerGaps, explainedGaps, tokyoToday } from "~/render/rirekisho";
 import { isChapteredStory } from "~/render/chapters";
@@ -532,6 +532,8 @@ export async function collectRenderInputs(
         institution:
           definition.language === "ja" ? (e.institutionJa ?? e.institution) : e.institution,
         faculty: e.faculty,
+        // The 学歴 rows' country (issue #177). An English render never reads it.
+        countryJa: definition.language === "ja" ? e.countryJa : null,
         degree: e.degree,
         fieldOfStudy: e.fieldOfStudy,
         startedOn: e.startedOn,
@@ -946,8 +948,12 @@ export function settleContent(written: RenderContent, inputs: RenderInputs, toda
   // A 職務経歴書 is laid out from the record (`docs/specs/shokumu-template.md`):
   // reduced to the sections its register asks for, each employer's 技術スタック
   // computed from what its blocks cite, then the record's two lists put in.
+  // The English résumé's employers each close on a Technologies row, computed
+  // from what their blocks cite in the same way (issue #177).
   const assemble = (c: RenderContent) =>
-    inputs.spec.kind === "shokumu_keirekisho"
+    inputs.spec.kind === "english_resume"
+      ? withResumeTechnologies(c, inputs.spec, inputs.facts)
+      : inputs.spec.kind === "shokumu_keirekisho"
       ? withRecordSections(
           withTechStacks(boundShokumuLists(shapeShokumuContent(c, inputs.spec), inputs.spec, inputs.facts), inputs.spec, inputs.facts),
           inputs.spec,

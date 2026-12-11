@@ -17,6 +17,7 @@ import {
 } from "~/render/shokumu";
 import { assembleJapanese, blockLines, employerRecordRows, japaneseMarkdown, skillsTable, type JapaneseEmployer } from "~/render/japanese";
 import { skillKey } from "~/shared/skills";
+import { japaneseSentPage } from "~/render/sent-page";
 
 const employer = (id: string, max: number): RenderSpec["employers"][number] => ({
   id,
@@ -200,6 +201,15 @@ describe("the document assembled from a laid-out version", () => {
       "技術的成果：",
       "照合を自動化",
     ]);
+  });
+
+  it("gives the screen the table's two cells, keeping each row's text and citations (issue #177)", () => {
+    const skills = japaneseSentPage(doc, true).sections[0]!.blocks;
+    expect(skills).toEqual([
+      { kind: "row", text: "バッチ処理の改善：夜間バッチの設計。", factIds: ["f1"], cells: ["バッチ処理の改善", "夜間バッチの設計。"] },
+    ]);
+    expect(japaneseSentPage(doc).sections[0]!.blocks[0]).not.toHaveProperty("factIds");
+    expect(japaneseSentPage(doc).sections[1]!.blocks.every((b) => !("cells" in b))).toBe(true);
   });
 
   it("writes the table in Markdown", () => {

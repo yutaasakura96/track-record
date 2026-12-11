@@ -7,7 +7,7 @@ import { RESUME_STORAGE_STATE } from "./env";
 
 const evidence = process.env.TEST_EVIDENCE_DIR;
 const sectionNames = ["Summary", "Skills", "Experience", "Projects", "Education", "Certifications", "Languages"];
-const PROFILE_FIXTURE = { familyNameKanji: "青木", givenNameKanji: "陽介", familyNameKana: "あおき", givenNameKana: "ようすけ", nameLatin: "Yosuke Aoki", dateOfBirth: "1994-11-01", phone: "080-0000-0000", email: "yosuke@example.invalid", postalCode: "150-0001", address: "東京都渋谷区神宮前0-0-0", addressKana: "とうきょうと しぶやく じんぐうまえ", contactSameAsAddress: true };
+const PROFILE_FIXTURE = { familyNameKanji: "青木", givenNameKanji: "陽介", familyNameKana: "あおき", givenNameKana: "ようすけ", nameLatin: "Yosuke Aoki", dateOfBirth: "1994-11-01", phone: "080-0000-1234", email: "yosuke@example.invalid", postalCode: "150-0001", address: "東京都渋谷区神宮前0-0-0", addressKana: "とうきょうと しぶやく じんぐうまえ", contactSameAsAddress: true };
 const EMPLOYER_FIXTURE = { nameJa: "株式会社アオゾラ物流", nameLatin: "Aozora Logistics K.K.", industryJa: "運輸業", businessDescription: "架空の物流事業者。", employmentType: "full_time", startedOn: "2022-04-01", endedOn: "2024-09-01" };
 const ROLE_FIXTURE = { titleLatin: "Backend Engineer", titleJa: "バックエンドエンジニア", shokushuJa: "システムエンジニア", startedOn: "2022-04-01", endedOn: "2023-09-01" };
 const EDUCATION_FIXTURE = { institution: "Midorikawa Institute of Technology", institutionJa: "緑川工科大学", faculty: "情報工学部", degree: "B.Eng.", fieldOfStudy: "Information Engineering", startedOn: "2013-04-01", endedOn: "2017-03-01", outcome: "graduated", level: "tertiary" };

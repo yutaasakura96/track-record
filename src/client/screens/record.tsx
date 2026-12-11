@@ -263,6 +263,12 @@ const EDUCATIONS: Section = {
     { name: "institution", label: "Institution" },
     { name: "institutionJa", label: "学校名 · Institution (Japanese)", optional: true },
     { name: "faculty", label: "学部・学科 · Faculty", optional: true },
+    {
+      name: "countryJa",
+      label: "国 · Country, for a school abroad",
+      optional: true,
+      hint: "In Japanese, e.g. 米国. Leave empty for a school in Japan. The 履歴書 prints it before the school, with the school type a Japanese reader looks for.",
+    },
     { name: "degree", label: "Degree", optional: true },
     { name: "fieldOfStudy", label: "Field of study", optional: true },
     { name: "outcome", label: "Outcome", type: "select", options: OUTCOMES, unset: UNCHOSEN },
