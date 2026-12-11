@@ -77,6 +77,8 @@ const RECORD: RirekishoRecord = {
       startedOn: "2093-04-01",
       endedOn: null,
       leavingReasonJa: null,
+      employmentType: "full_time",
+      roles: [],
     },
   ],
   certifications: [
@@ -348,7 +350,7 @@ describe("an explained gap in 学歴・職歴", () => {
     ...RECORD,
     employers: [
       { ...RECORD.employers[0]!, endedOn: "2096-01-01", leavingReasonJa: "一身上の都合により" },
-      { nameJa: "架空商事株式会社", shokushuJa: null, startedOn: "2096-07-01", endedOn: null, leavingReasonJa: null },
+      { nameJa: "架空商事株式会社", shokushuJa: null, startedOn: "2096-07-01", endedOn: null, leavingReasonJa: null, employmentType: "full_time", roles: [] },
     ],
     gapNotes: [{ fromOn: "2096-02-01", toOn: "2096-06-01", text: "資格取得のため学習" }],
   };

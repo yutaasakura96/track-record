@@ -302,7 +302,7 @@ Write the heading yourself. A chapter heading is a line of the story and should 
 
 Blocks:
 - A chapter is paragraphs: kind "paragraph". Every paragraph lists the ids of the facts it was written from, in factIds.
-- The last two chapters, "anchors" and "routing", are rows: kind "row".
+- The last two chapters, "anchors" and "routing", are rows: kind "row". Each is a table of two columns, and a row's text is its two cells divided by one vertical bar: the left cell, then " ｜ ", then the right cell. Exactly one bar per row, and no other divider between the two: the file splits the row at the bar.
 - A row that names an employer, a school or a project writes the name in full, exactly as the Employers, Education or Projects list writes it. A table is checked against the record, and a shortened name in a row reads as a changed one.
 - There are no bullets anywhere in this document. It is prose and two tables.
 
@@ -314,12 +314,12 @@ The employer chapters, one per employer, keyed by that employer's id:
 
 "anchors" — the table of figures:
 - One row per employer, in the order their chapters run, carrying that employer's dates and the figures its chapter used. Then one row for each remaining thing a reader would ask a number about: the independent work, the certifications, the education, the languages.
-- A row is a label and its values, compressed. Not a sentence, and never a paragraph.
+- A row is a label and its values, compressed: the label (what the figures are about) in the left cell, the dates and figures in the right. Not a sentence, and never a paragraph.
 - Every number in this table appears in a chapter above. This table is not where a number is introduced; it is where the author finds it again under questioning. A number here that appears in no chapter means a chapter dropped it.
 - A row lists the ids of the facts its numbers came from, in factIds. A row carrying only dates copied from the Employers list carries no fact ids.
 
 "routing" — where each question lands:
-- One row per question the author should expect: the question as a person would actually ask it, then the chapter that answers it and the evidence to reach for.
+- One row per question the author should expect: the question as a person would actually ask it in the left cell, then the chapter that answers it and the evidence to reach for in the right.
 - About fifteen rows. Cover the ones this record invites: why the direction changed, why each employer was left, the largest figure in the table above, the thing that went wrong, and what the author wants next.
 - **Every gap the Gaps list below names gets a row**, asking what the author was doing in those months, in the words an interviewer uses about a gap that length. These rows are in addition to the fifteen, and a story whose prompt lists no gaps has none.
 - A row points at a chapter by the heading you gave it above, and may not point at a chapter that does not exist.

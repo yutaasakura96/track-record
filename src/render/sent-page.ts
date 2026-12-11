@@ -14,6 +14,7 @@ import { documentDate, identityLines, type RenderIdentity } from "./identity";
 import { fillRirekishoTemplate, type RirekishoRow, type RirekishoTemplateData } from "./rirekisho-template";
 import { readSheet, type Sheet } from "./sheet";
 import { blockLines, type JapaneseDocument } from "./japanese";
+import { isStoryTable, storyRowCells } from "./story-table";
 
 export interface SentPage {
   /**
@@ -44,7 +45,8 @@ export interface SentPage {
 
 /**
  * One line of a page. `cells` is set on a row of a two-column table — the
- * laid-out 職務経歴書's skills, label | description — so the screen can set
+ * laid-out 職務経歴書's skills, label | description, and a story's anchors
+ * and routing rows — so the screen can set
  * the table as the file does; `text` still reads `label：description`, which
  * is what a page stored before cells existed holds, and what it still shows.
  */
@@ -55,12 +57,18 @@ export interface PageLine {
   cells?: [string, string];
 }
 
-const sectionsOf = (content: RenderContent, citations: boolean): SentPage["sections"] =>
+/** A story's anchors and routing rows carry their two cells (`./story-table.ts`), so the screen sets them as the file does. */
+const sectionsOf = (kind: RenderKind, content: RenderContent, citations: boolean): SentPage["sections"] =>
   content.sections
     .filter((section) => section.blocks.length > 0)
     .map((section) => ({
       heading: section.heading,
-      blocks: section.blocks.map((block) => ({ kind: block.kind, text: block.text, ...(citations ? { factIds: block.factIds } : {}) })),
+      blocks: section.blocks.map((block) => ({
+        kind: block.kind,
+        text: block.text,
+        ...(citations ? { factIds: block.factIds } : {}),
+        ...(isStoryTable(kind, section.key) ? { cells: storyRowCells(block.text) } : {}),
+      })),
     }));
 
 /**
@@ -97,7 +105,7 @@ export function japaneseSentPage(doc: JapaneseDocument, citations = false): Sent
 /** The page of a document `toDocx` assembles, from what `toDocx` is given. */
 export function sentPage(kind: RenderKind, content: RenderContent, identity: RenderIdentity, today: string, citations = false): SentPage {
   const [name = "", ...contact] = identityLines(kind, identity);
-  return { title: RENDER_TITLE[kind], stamp: documentDate(kind, today), name, contact, sections: sectionsOf(content, citations) };
+  return { title: RENDER_TITLE[kind], stamp: documentDate(kind, today), name, contact, sections: sectionsOf(kind, content, citations) };
 }
 
 const tableRow = (row: RirekishoRow) => ({

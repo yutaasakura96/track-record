@@ -27,6 +27,7 @@ import {
   JA_SIZE,
   JA_SPACE,
   JA_TABLE,
+  labelWidthOf,
   JA_TEXT_WIDTH,
   jaLine,
   rowLabel,
@@ -63,8 +64,10 @@ interface Block {
   dates: PdfRun | null;
   rule: boolean;
   keepNext: boolean;
-  /** A row of the skills table: its label, set in the left cell, the runs in the right one. */
+  /** A row of a table: its label, set in the left cell, the runs in the right one. */
   cell: PdfRun[] | null;
+  /** The label cell's width, in points, for a table row. */
+  cellWidth: number;
 }
 
 interface Laid extends Block {
@@ -131,8 +134,8 @@ export async function japanesePdf(doc: JapaneseDocument, metadata: { title: stri
   const textWidth = twips(JA_TEXT_WIDTH);
   const laid = blocks.map((block): Laid => {
     if (block.cell) {
-      const labelWidth = CELL.label - 2 * CELL.padding;
-      const width = textWidth - CELL.label - 2 * CELL.padding;
+      const labelWidth = block.cellWidth - 2 * CELL.padding;
+      const width = textWidth - block.cellWidth - 2 * CELL.padding;
       return { ...block, lines: breakLines(block.runs, width, width), labelLines: breakLines(block.cell, labelWidth, labelWidth) };
     }
     const width = textWidth - block.indent;
@@ -170,6 +173,7 @@ function draftsFor(doc: JapaneseDocument): Draft[] {
     rule: false,
     keepNext: false,
     cell: null,
+    cellWidth: CELL.label,
     ...extra,
   });
   const text = (value: string, size: number, bold = false) => ({ text: value, size: points(size), bold });
@@ -210,6 +214,7 @@ function draftFor(
     return block.rows.map((row, i) =>
       plain([text(row.text, body)], body, { before: i === 0 ? JA_SPACE.paragraph.before : 0, after: i === block.rows.length - 1 ? JA_SPACE.paragraph.after : 0 }, where, {
         cell: [text(row.label, body, true)],
+        cellWidth: twips(labelWidthOf(block)),
       }),
     );
   }
@@ -268,10 +273,10 @@ function place(pdf: PDFDocument, tags: Tags, blocks: Laid[]) {
       list = null;
       const rowTop = y;
       const left = margin;
-      const split = margin + CELL.label;
+      const split = margin + block.cellWidth;
       const right = margin + textWidth;
       tags.artifact(page, () => {
-        page.drawRectangle({ x: left, y: rowTop - height, width: CELL.label, height, color: CELL.shade });
+        page.drawRectangle({ x: left, y: rowTop - height, width: block.cellWidth, height, color: CELL.shade });
         for (const [x0, x1] of [[left, split], [split, right]] as const) {
           page.drawRectangle({ x: x0, y: rowTop - height, width: x1 - x0, height, borderColor: BLACK, borderWidth: CELL.border });
         }

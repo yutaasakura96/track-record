@@ -37,6 +37,7 @@ import {
   projectIdOfSection,
 } from "./shokumu";
 import { capitalInJapanese } from "./yen";
+import { isStoryTable, storyRowCells } from "./story-table";
 
 export type EmploymentType = "full_time" | "contract" | "dispatch" | "part_time" | "independent";
 
@@ -75,10 +76,15 @@ export interface EmployerHeader {
   factIds: string[];
 }
 
-/** A two-column table: the skills section of the laid-out 職務経歴書, label | description. */
+/**
+ * A two-column table, label | description: the skills section of the laid-out
+ * 職務経歴書, and the story's anchors and routing chapters (`./story-table.ts`).
+ * `wide` gives the label half the width, for a label that is a question.
+ */
 export interface JapaneseTable {
   kind: "table";
   rows: { label: string; text: string; factIds: string[] }[];
+  wide?: boolean;
 }
 
 export type JapaneseBlock = EmployerHeader | JapaneseTable | { kind: BlockKind; text: string; factIds: string[] };
@@ -150,7 +156,11 @@ export function assembleJapanese(args: {
 
   const sections = content.sections
     .filter((section) => section.blocks.length > 0)
-    .map((section): JapaneseSection => ({
+    .map((section): JapaneseSection => isStoryTable(kind, section.key) ? {
+      key: section.key,
+      heading: section.heading,
+      blocks: [storyTable(section.key, section.blocks)],
+    } : ({
       key: section.key,
       heading: section.heading,
       blocks: section.blocks.map((block): JapaneseBlock => {
@@ -199,6 +209,19 @@ export function skillsTable(blocks: readonly { kind: BlockKind; text: string; fa
   }
   if (label !== null) rows.push({ label, text: "", factIds: [] });
   return { kind: "table", rows };
+}
+
+/**
+ * A story's anchors or routing chapter as one table, each row split into what
+ * it is about and what it says (`./story-table.ts`). The routing table's label
+ * is a question, and gets the wider column.
+ */
+export function storyTable(key: string, blocks: readonly { text: string; factIds: string[] }[]): JapaneseTable {
+  const rows = blocks.map((block) => {
+    const [label, text] = storyRowCells(block.text);
+    return { label, text, factIds: block.factIds };
+  });
+  return key === "routing" ? { kind: "table", rows, wide: true } : { kind: "table", rows };
 }
 
 /**

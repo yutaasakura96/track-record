@@ -104,6 +104,28 @@ export interface RirekishoEmployer {
    * reason the author ended in 退職 or 退社 is not given a second verb.
    */
   leavingReasonJa: string | null;
+  /**
+   * 雇用形態. A `contract` or `dispatch` employment that has ended, with no
+   * reason stored, leaves 「契約期間満了のため退職」 ({@link leavingText}).
+   */
+  employmentType: RirekishoEmploymentType;
+  /**
+   * Every role held there, oldest first — the entry role and each one after
+   * it. A later role under a different title is a dated 昇進 row
+   * ({@link promotionRows}).
+   */
+  roles: RirekishoRole[];
+}
+
+export type RirekishoEmploymentType = "full_time" | "contract" | "dispatch" | "part_time" | "independent";
+
+/**
+ * One role as a 昇進 row reads it. `title` is the role's 役職 where the record
+ * holds one and its 職種 otherwise — the name a promotion is *to*.
+ */
+export interface RirekishoRole {
+  title: string | null;
+  startedOn: string;
 }
 
 /** The certification columns a 免許・資格 row may read. */
@@ -219,6 +241,9 @@ export function educationRows(educations: RirekishoEducation[]): DerivedRow[] {
  * employer. Two employments that overlap interleave, which is what the author's
  * file does and what the convention requires: the table is a chronology.
  *
+ * A later role at the same employer is a dated 昇進 row between the two
+ * ({@link promotionRows}).
+ *
  * The 入社 row is `employer　職種として入社`, with the 職種 omitted when the
  * record has none. The industry is not printed: a 職歴 row names the company
  * and what the author joined as, and 「株式会社アオゾラ　運輸業　…」 reads as part
@@ -233,6 +258,7 @@ export function employmentRows(employers: RirekishoEmployer[]): DerivedRow[] {
   for (const e of employers) {
     const entry = e.shokushuJa === null ? "入社" : `${e.shokushuJa}として入社`;
     rows.push(row(e.startedOn, join(e.nameJa, entry)));
+    rows.push(...promotionRows(e));
 
     if (e.endedOn !== null) rows.push(row(e.endedOn, leavingText(e)));
   }
@@ -243,26 +269,63 @@ export function employmentRows(employers: RirekishoEmployer[]): DerivedRow[] {
 }
 
 /**
- * The 退社 row's text: `<reason>退社` when the record holds a reason, and
- * `employer　退社` when it does not.
+ * The 昇進 rows of one employment: `<title>に昇進`, dated the month the role
+ * began (issue #177).
+ *
+ * The first role is the one the 入社 row names, so it is never a row of its
+ * own. Each later role is, when its title differs from the title before it —
+ * a role the record splits for a reason the 履歴書 does not print (a team, a
+ * project) is not a promotion. A role dated outside the employment, or with
+ * no title, is left out rather than placed on a guess. The employer is not
+ * repeated: the 入社 row above names it, as a 退社 row with a reason does not
+ * either.
+ */
+export function promotionRows(e: Pick<RirekishoEmployer, "startedOn" | "endedOn" | "roles">): DerivedRow[] {
+  const rows: DerivedRow[] = [];
+  const [entry, ...later] = e.roles;
+  let previous = entry?.title?.trim() || null;
+  for (const role of later) {
+    const title = role.title?.trim() || null;
+    const month = role.startedOn.slice(0, 7);
+    const within = month > e.startedOn.slice(0, 7) && (e.endedOn === null || month <= e.endedOn.slice(0, 7));
+    if (title === null || !within) continue;
+    if (title !== previous) rows.push(row(role.startedOn, `${title}に昇進`));
+    previous = title;
+  }
+  return rows;
+}
+
+/** The 退社 row a fixed-term employment leaves when no other reason is stored. */
+export const CONTRACT_ENDED = "契約期間満了のため退職";
+
+/**
+ * The 退社 row's text: `<reason>退社` when the record holds a reason,
+ * {@link CONTRACT_ENDED} for a contract or dispatch employment that ended
+ * without one, and `employer　退社` otherwise.
  *
  * With a reason the employer is not repeated — 「一身上の都合により退社」 is
  * the convention, and the row above it already names the company. A reason the
  * author ended in 退職 or 退社, which is the natural way to type it, loses that
  * verb rather than doubling it.
  *
- * It never invents a reason: `一身上の都合により` asserts a voluntary
+ * A contract or a dispatch placement has a term, and one that ended is read as
+ * having run to it (issue #177). That is the one reason derived here: a stored
+ * reason still wins, so a fixed-term job left early says why in the author's
+ * words. It never invents any other — `一身上の都合により` asserts a voluntary
  * departure, and asserting that about a contract that simply ended is a
  * misstatement on a document that is signed.
  */
-export function leavingText(e: Pick<RirekishoEmployer, "nameJa" | "leavingReasonJa">): string {
+export function leavingText(
+  e: Pick<RirekishoEmployer, "nameJa" | "leavingReasonJa"> & { employmentType?: RirekishoEmploymentType },
+): string {
   const reason = (e.leavingReasonJa ?? "")
     .trim()
     .replace(/[。．.]+$/, "")
     .replace(/(退職|退社)$/, "")
     .trim();
-  if (reason === "") return join(e.nameJa, "退社");
-  return `${reason}退社`;
+  if (reason !== "") return `${reason}退社`;
+  if (e.employmentType === "contract" || e.employmentType === "dispatch") return CONTRACT_ENDED;
+  return join(e.nameJa, "退社");
 }
 
 /**

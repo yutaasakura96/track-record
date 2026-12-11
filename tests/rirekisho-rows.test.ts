@@ -13,6 +13,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  CONTRACT_ENDED,
   CURRENT_EMPLOYMENT,
   educationRows,
   employmentRows,
@@ -49,6 +50,8 @@ function employer(over: Partial<RirekishoEmployer> = {}): RirekishoEmployer {
     startedOn: "2089-04-01",
     endedOn: "2095-03-01",
     leavingReasonJa: "一身上の都合により",
+    employmentType: "full_time",
+    roles: [],
     ...over,
   };
 }
@@ -217,6 +220,32 @@ describe("職歴 rows", () => {
   it("reads <会社名>　退社 and invents no reason when the record holds none", () => {
     const rows = employmentRows([employer({ leavingReasonJa: null })]);
     expect(rows[1]?.text).toBe(`架空株式会社${SEP}退社`);
+  });
+
+  /**
+   * A contract or dispatch placement has a term; one that ended ran to it
+   * (issue #177). The derived reason is that and only that.
+   */
+  it.each(["contract", "dispatch"] as const)("reads 契約期間満了のため退職 for an ended %s employment with no reason", (employmentType) => {
+    const rows = employmentRows([employer({ employmentType, leavingReasonJa: null })]);
+    expect(rows[1]).toEqual({ year: "2095", month: "3", text: CONTRACT_ENDED });
+    expect(CONTRACT_ENDED).toBe("契約期間満了のため退職");
+  });
+
+  it("lets a stored reason win over the derived one on a contract", () => {
+    const rows = employmentRows([employer({ employmentType: "contract", leavingReasonJa: "一身上の都合により" })]);
+    expect(rows[1]?.text).toBe("一身上の都合により退社");
+  });
+
+  it.each(["full_time", "part_time", "independent"] as const)("derives no reason for %s, and never 一身上の都合", (employmentType) => {
+    const rows = employmentRows([employer({ employmentType, leavingReasonJa: null })]);
+    expect(rows[1]?.text).toBe(`架空株式会社${SEP}退社`);
+    expect(texts(rows).join()).not.toContain("一身上の都合");
+  });
+
+  it("gives a current contract no 退社 row at all", () => {
+    const rows = employmentRows([employer({ employmentType: "dispatch", leavingReasonJa: null, endedOn: null })]);
+    expect(texts(rows)).toEqual([`架空株式会社${SEP}架空技術者として入社`, CURRENT_EMPLOYMENT]);
   });
 
   it.each(["", "  ", "退職"])("treats a reason of %j as no reason", (reason) => {
@@ -450,5 +479,76 @@ describe("the three tables together", () => {
       expect(month).toMatch(/^([1-9]|1[0-2])$/);
       expect(text).not.toContain("01");
     }
+  });
+});
+
+/** A later role at the same employer is a dated 昇進 row (issue #177). */
+describe("昇進 rows", () => {
+  const ROLES = [
+    { title: "架空技術者", startedOn: "2089-04-01" },
+    { title: "架空主任", startedOn: "2091-10-01" },
+    { title: "架空課長", startedOn: "2093-04-01" },
+  ];
+
+  it("dates each later role between 入社 and 退社, naming the title and not the employer", () => {
+    expect(employmentRows([employer({ roles: ROLES })])).toEqual([
+      { year: "2089", month: "4", text: `架空株式会社${SEP}架空技術者として入社` },
+      { year: "2091", month: "10", text: "架空主任に昇進" },
+      { year: "2093", month: "4", text: "架空課長に昇進" },
+      { year: "2095", month: "3", text: "一身上の都合により退社" },
+    ]);
+  });
+
+  it("writes no row for the entry role, for one employer's single role, or for no roles", () => {
+    expect(texts(employmentRows([employer({ roles: ROLES.slice(0, 1) })]))).toHaveLength(2);
+    expect(texts(employmentRows([employer({ roles: [] })]))).toHaveLength(2);
+  });
+
+  it("writes no row for a later role under the same title, or with none", () => {
+    const rows = employmentRows([
+      employer({
+        roles: [
+          { title: "架空技術者", startedOn: "2089-04-01" },
+          { title: " 架空技術者 ", startedOn: "2090-04-01" },
+          { title: null, startedOn: "2091-04-01" },
+          { title: "架空主任", startedOn: "2092-04-01" },
+        ],
+      }),
+    ]);
+    expect(texts(rows).filter((t) => t.endsWith("昇進"))).toEqual(["架空主任に昇進"]);
+  });
+
+  it("leaves out a role dated outside the employment rather than placing it on a guess", () => {
+    const rows = employmentRows([
+      employer({
+        roles: [
+          { title: "架空技術者", startedOn: "2089-04-01" },
+          { title: "架空先任", startedOn: "2089-04-01" },
+          { title: "架空顧問", startedOn: "2096-01-01" },
+        ],
+      }),
+    ]);
+    expect(texts(rows).filter((t) => t.endsWith("昇進"))).toEqual([]);
+  });
+
+  it("keeps a promotion at the current employer above 現在に至る", () => {
+    const rows = employmentRows([employer({ endedOn: null, roles: ROLES })]);
+    expect(texts(rows).at(-2)).toBe("架空課長に昇進");
+    expect(texts(rows).at(-1)).toBe(CURRENT_EMPLOYMENT);
+  });
+
+  it("interleaves with another employer's rows by date", () => {
+    const rows = employmentRows([
+      employer({ nameJa: "架空一社", startedOn: "2089-04-01", endedOn: null, roles: ROLES }),
+      employer({ nameJa: "架空二社", startedOn: "2092-01-01", endedOn: "2092-12-01", roles: [] }),
+    ]);
+    expect(texts(rows)).toEqual([
+      `架空一社${SEP}架空技術者として入社`,
+      "架空主任に昇進",
+      `架空二社${SEP}架空技術者として入社`,
+      "一身上の都合により退社",
+      "架空課長に昇進",
+      CURRENT_EMPLOYMENT,
+    ]);
   });
 });

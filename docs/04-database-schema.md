@@ -1048,10 +1048,17 @@ grows by about 8 mm. Without a photo the cell is left empty, and the review foot
    reads as part of its name (issue #177); and,
    where `ended_on` is set, a **退社** row reading **`<leaving_reason_ja>退社`** — 「一身上の都合により退社」,
    with the employer not repeated, since the 入社 row names it. A reason the author ended in 退職 or
-   退社 loses that verb rather than doubling it. A record with **no `leaving_reason_ja` renders
-   `employer　退社`** and no reason is supplied: `一身上の都合により` asserts a voluntary
-   departure, and asserting that about a contract that simply ended is a misstatement on a document
-   that is signed
+   退社 loses that verb rather than doubling it. A record with **no `leaving_reason_ja`** whose
+   `employment_type` is **`contract` or `dispatch`** renders **`契約期間満了のため退職`**: a
+   fixed-term employment that ended is read as having run to its term, and a stored reason still
+   wins, so one left early says why. Any other record with no reason **renders `employer　退社`**
+   and no reason is supplied: `一身上の都合により` asserts a voluntary departure, and asserting that
+   about a contract that simply ended is a misstatement on a document that is signed.
+   Between the two, **one 昇進 row per later role** at the employer, dated from its `started_on`
+   and reading **`<title>に昇進`**, where the title is the role's `title_ja`, else its
+   `shokushu_ja`. The entry role is the 入社 row's and gets none; a later role is left out when
+   its title is the one before it, when it has neither column, or when it starts in or before the
+   入社 month or after the employment ended
 6. When any employer has no `ended_on`, an undated **`現在に至る`** row after every dated one: the
    chronology runs to today rather than stopping at the last 入社
 7. **Right-aligned** final row `以上` · **template furniture**

@@ -88,6 +88,9 @@ export const JA_BULLET = { mark: "・", left: 420, hanging: 210 };
  */
 export const JA_TABLE = { labelWidth: 2600, padding: 100, shade: "F2F2F2", border: 4 };
 
+/** The label column of a table, in twips: half the text width for a table whose labels are questions. */
+export const labelWidthOf = (table: { wide?: boolean }) => (table.wide ? Math.round(JA_TEXT_WIDTH / 2) : JA_TABLE.labelWidth);
+
 /** A row's label, bolded: 「事業内容：」, 「技術スタック：」. Up to the first full-width colon, and short. */
 export function rowLabel(text: string): { label: string; rest: string } | null {
   const at = text.indexOf("：");
@@ -192,6 +195,7 @@ export async function japaneseDocx(doc: JapaneseDocument, identity: RenderIdenti
 
 function skillsTableFor(block: Extract<JapaneseBlock, { kind: "table" }>): Table {
   const body = JA_SIZE.body;
+  const labelWidth = labelWidthOf(block);
   const border = { style: BorderStyle.SINGLE, size: JA_TABLE.border, color: "000000" };
   const borders = { top: border, bottom: border, left: border, right: border };
   const margins = { top: JA_TABLE.padding, bottom: JA_TABLE.padding, left: JA_TABLE.padding, right: JA_TABLE.padding };
@@ -199,14 +203,14 @@ function skillsTableFor(block: Extract<JapaneseBlock, { kind: "table" }>): Table
     text.split("\n").map((line) => new Paragraph({ spacing: spacing(body, { before: 0, after: 0 }), children: [run(line, body, { bold })] }));
   return new Table({
     width: { size: JA_TEXT_WIDTH, type: WidthType.DXA },
-    columnWidths: [JA_TABLE.labelWidth, JA_TEXT_WIDTH - JA_TABLE.labelWidth],
+    columnWidths: [labelWidth, JA_TEXT_WIDTH - labelWidth],
     rows: block.rows.map(
       (row) =>
         new TableRow({
           cantSplit: true,
           children: [
             new TableCell({
-              width: { size: JA_TABLE.labelWidth, type: WidthType.DXA },
+              width: { size: labelWidth, type: WidthType.DXA },
               borders,
               margins,
               verticalAlign: VerticalAlign.TOP,
@@ -214,7 +218,7 @@ function skillsTableFor(block: Extract<JapaneseBlock, { kind: "table" }>): Table
               children: cellText(row.label, true),
             }),
             new TableCell({
-              width: { size: JA_TEXT_WIDTH - JA_TABLE.labelWidth, type: WidthType.DXA },
+              width: { size: JA_TEXT_WIDTH - labelWidth, type: WidthType.DXA },
               borders,
               margins,
               verticalAlign: VerticalAlign.TOP,
