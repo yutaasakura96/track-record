@@ -254,8 +254,16 @@ function Withheld({ docRef, current, wide, error }: { docRef: string; current: b
         <JobHeaderLinks error={error} />
       </p>
       <WithheldFacts facts={withheldFacts(error)} />
+      {/* A placeholder in the profile is closed in the profile (issue #177). */}
+      {error.details.placeholder ? (
+        <p>
+          <Link to="/profile" className={QUIET}>
+            Open your profile
+          </Link>
+        </p>
+      ) : null}
       {/* A job header's gap is closed by its links, in the record; no fact or edit closes it. */}
-      {error.details.jobHeaders ? null : (
+      {error.details.jobHeaders || error.details.placeholder ? null : (
         <p>
           A document obeys your record as it is today, not as it was when this version was accepted. Change the
           fact in your record, or edit the block out into a new version.

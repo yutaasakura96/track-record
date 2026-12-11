@@ -458,6 +458,20 @@ describe("generation is blocked rather than producing an empty document", () => 
     expect(model.generationInputs).toHaveLength(0);
   });
 
+  it("refuses a 履歴書 over a placeholder phone or 未入力 address, naming the fields, before the model call (issue #177)", async () => {
+    await seedRecord();
+    await client.put("/api/profile", { ...PROFILE_FIXTURE, phone: "000-0000-0000", address: "（未入力）" });
+    const response = await client.post("/api/renders/rirekisho/generate");
+    expect(response.status).toBe(428);
+    const body = (await response.json()) as { error: { code: string; message: string; details: { fields: string[] } } };
+    expect(body.error.code).toBe("precondition_failed");
+    expect(body.error.message).toBe("The 履歴書 would print a placeholder for your phone, address. Enter the real value in your profile first.");
+    expect(body.error.details.fields).toEqual(["phone", "address"]);
+    expect(model.generationInputs).toHaveLength(0);
+    // The English résumé never prints either, and is not held to them.
+    expect((await client.post("/api/renders/english_resume/generate")).status).toBe(202);
+  });
+
   it("states the reason when nothing has been accepted", async () => {
     const response = await client.post("/api/renders/english_resume/generate");
     expect(response.status).toBe(428);
@@ -2508,6 +2522,25 @@ describe("a version is read as its download would hold it", () => {
     tables[3]!.rows[1]![0]!.factIds = [record.measuredPublic.id];
     tables[4]!.rows[1]![0]!.factIds = [];
     expect(view.page.sheet).toEqual(printed);
+  });
+
+  it("refuses the page and the download of an accepted 履歴書 once the profile holds a placeholder (issue #177)", async () => {
+    const record = await seedRecord();
+    const created = (await (
+      await generateRirekisho(rirekishoFrom("貴社の基盤刷新に携わりたいと考えております。", [record.measuredPublic.id]))
+    ).json()) as { proposalId: string };
+    await client.post(`/api/proposals/${created.proposalId}/accept`);
+    await client.put("/api/profile", { ...PROFILE_FIXTURE, phone: "090-0000-0000" });
+
+    for (const path of ["/api/renders/rirekisho/page", "/api/renders/rirekisho/download?format=docx"]) {
+      const response = await client.get(path);
+      expect(response.status, path).toBe(409);
+      const body = (await response.json()) as { error: { message: string; details: { fields: string[]; placeholder: boolean } } };
+      expect(body.error.message).toBe("The 履歴書 would print a placeholder for your phone. Enter the real value in your profile first.");
+      expect(body.error.details).toEqual({ fields: ["phone"], placeholder: true });
+    }
+    await client.put("/api/profile", PROFILE_FIXTURE);
+    expect((await client.get("/api/renders/rirekisho/page")).status).toBe(200);
   });
 
   it("prints an explained gap as a ※ row on the page and in the download, and stops warning about it", async () => {

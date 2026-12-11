@@ -218,6 +218,16 @@ describe("the page", () => {
     expect(screen.queryByText(/A document obeys your record/)).toBeNull();
   });
 
+  it("sends a placeholder in the profile back to the profile, not to an edit (issue #177)", async () => {
+    const message = "The 履歴書 would print a placeholder for your phone. Enter the real value in your profile first.";
+    open(undefined, { [PAGE]: new Refusal(409, "conflict", message, { fields: ["phone"], placeholder: true }) });
+
+    expect((await screen.findByRole("alert")).textContent).toBe(message);
+    expect(screen.getByRole("link", { name: "Open your profile" }).getAttribute("href")).toBe("/profile");
+    expect(screen.queryByText(/A document obeys your record/)).toBeNull();
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+  });
+
   it("replaces a cached page when a later read is refused", async () => {
     let withheld = false;
     const { queryClient } = open(undefined, {

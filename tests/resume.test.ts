@@ -28,11 +28,15 @@ import {
   ResumeAssemblyError,
   ResumeJobHeaderError,
   ResumeLanguageError,
+  validateResumeBounds,
   validateResumeEditShape,
+  withResumeTechnologies,
+  RESUME_TECHNOLOGIES_CAP,
   type ResumeRecord,
 } from "~/render/resume";
 import { resumeDocx } from "~/render/resume-docx";
 import { employerChapterKey } from "~/render/chapters";
+import { RENDER_DEFINITIONS } from "~/render/spec";
 import { studiedText } from "~/shared/education";
 import type { RenderContent } from "~/shared/render-content";
 
@@ -824,5 +828,146 @@ describe("an over-long line from the model", () => {
     expect(readShortened({ lines: [{ id: "b2", text: " Short. " }, { id: "b9", text: "Other." }, { id: "b2x" }] }, asked))
       .toEqual(new Map([["b2", "Short."]]));
     expect(readShortened(null, asked)).toEqual(new Map());
+  });
+});
+
+describe("an employer's context line and Technologies line (issue #177)", () => {
+  const spec = {
+    kind: "english_resume",
+    language: "en",
+    subjectName: "Mika Tanabe",
+    register: "REGISTER",
+    employers: RECORD.employers.map((e) => ({ ...e, bullets: { min: 1, max: 2 } })),
+    projects: RECORD.projects,
+    workOutsideEmployment: true,
+    desiredRoleNote: null,
+    careerGaps: [],
+    educations: [],
+    certifications: [],
+    curatedSkills: null,
+    jobDescription: null,
+  } satisfies RenderSpec;
+  const NOW = employerChapterKey("emp_now");
+  const cite = (id: string, text: string, kind: "paragraph" | "bullet", factIds: string[]) => ({ id, kind, text, factIds });
+  const facts = (rows: [string, string[]][]) => rows.map(([id, technologies]) => ({ id, technologies }));
+
+  it("keeps one context paragraph first, outside the bullet budget, and drops a row the model wrote", () => {
+    const shaped = parseGeneratedRender({ sections: [
+      { key: "summary", heading: "Summary", blocks: [{ kind: "paragraph", text: "Platform engineer.", factIds: [] }] },
+      { key: NOW, heading: "Employer", blocks: [
+        { kind: "paragraph", text: "A freight marketplace matching carriers to shippers.", factIds: [] },
+        ...["One.", "Two.", "Three."].map((text) => ({ kind: "bullet", text, factIds: [] })),
+        { kind: "row", text: "Technologies: Go", factIds: [] },
+      ] },
+      { key: projectKey("prj_oss"), heading: "Project", blocks: [{ kind: "bullet", text: "Built a library.", factIds: [] }] },
+    ] }, spec);
+    expect(shaped.sections.find((s) => s.key === NOW)!.blocks.map((b) => `${b.kind}:${b.text}`)).toEqual([
+      "paragraph:A freight marketplace matching carriers to shippers.",
+      "bullet:One.",
+      "bullet:Two.",
+    ]);
+  });
+
+  it("refuses a paragraph after a bullet, a second paragraph, and a context line with no bullet under it", () => {
+    const summary = { key: "summary", heading: "Summary", blocks: [{ kind: "paragraph", text: "Platform engineer.", factIds: [] }] };
+    const project = { key: projectKey("prj_oss"), heading: "Project", blocks: [{ kind: "bullet", text: "Built a library.", factIds: [] }] };
+    const p = (text: string) => ({ kind: "paragraph", text, factIds: [] });
+    const b = (text: string) => ({ kind: "bullet", text, factIds: [] });
+    expect(() => parseGeneratedRender({ sections: [summary, { key: NOW, heading: "E", blocks: [b("One."), p("Late context.")] }, project] }, spec)).toThrow();
+    expect(() => parseGeneratedRender({ sections: [summary, { key: NOW, heading: "E", blocks: [p("First."), p("Second."), b("One.")] }, project] }, spec)).toThrow();
+    const alone = parseGeneratedRender({ sections: [summary, { key: NOW, heading: "E", blocks: [p("Context only.")] }, project] }, spec);
+    expect(alone.sections.some((s) => s.key === NOW)).toBe(false);
+  });
+
+  it("computes the Technologies row from the facts the section cites, most-cited first, formats and Japanese script left out", () => {
+    const content: RenderContent = { sections: [
+      { key: "summary", heading: "Summary", blocks: [cite("s", "Platform engineer.", "paragraph", ["f9"])] },
+      { key: NOW, heading: "E", blocks: [
+        cite("c", "A freight marketplace.", "paragraph", []),
+        cite("b1", "Cut deploys.", "bullet", ["f1", "f2"]),
+        cite("b2", "Raised throughput.", "bullet", ["f3"]),
+      ] },
+    ] };
+    const settled = withResumeTechnologies(content, spec, facts([
+      ["f1", ["Go", "JSON", "Kubernetes"]],
+      ["f2", ["go", "社内基盤"]],
+      ["f3", ["Kubernetes", "PostgreSQL", "HTTP 503"]],
+      ["f9", ["Rust"]],
+    ]));
+    const row = settled.sections.find((s) => s.key === NOW)!.blocks.at(-1)!;
+    expect(row.kind).toBe("row");
+    expect(row.text).toBe("Technologies: Go, Kubernetes, PostgreSQL");
+    expect(row.factIds.sort()).toEqual(["f1", "f2", "f3"]);
+    // Settling twice gives one row, not two.
+    const again = withResumeTechnologies(settled, spec, facts([["f1", ["Go"]]]));
+    expect(again.sections.find((s) => s.key === NOW)!.blocks.filter((b) => b.kind === "row").map((b) => b.text)).toEqual(["Technologies: Go"]);
+  });
+
+  it("lists only curated skills, in the curated spelling, and no more than the cap", () => {
+    const many = Array.from({ length: 12 }, (_, i) => `Tool${i}`);
+    const content: RenderContent = { sections: [{ key: NOW, heading: "E", blocks: [cite("b1", "Built it.", "bullet", ["f1", "f2"])] }] };
+    const curated = withResumeTechnologies(content, { curatedSkills: [{ name: "Web", nameJa: null, skills: ["Next.js", "Go"] }] }, facts([["f1", ["Next.js 15", "ClientCRM"]], ["f2", ["Go"]]]));
+    expect(curated.sections[0]!.blocks.at(-1)!.text).toBe("Technologies: Next.js, Go");
+    const capped = withResumeTechnologies(content, spec, facts([["f1", many]]));
+    expect(capped.sections[0]!.blocks.at(-1)!.text.split(", ")).toHaveLength(RESUME_TECHNOLOGIES_CAP);
+  });
+
+  it("sets the context line under the titles, then the bullets, then Technologies, in every format", async () => {
+    const content: RenderContent = { sections: [
+      ...CONTENT.sections.filter((s) => s.key !== NOW),
+      { key: NOW, heading: "Harbourline Systems Inc.", blocks: [
+        cite("c", "A freight marketplace matching carriers to shippers.", "paragraph", []),
+        cite("b", "Cut deploys to 5 minutes.", "bullet", ["f1"]),
+        { id: "t", kind: "row", text: "Technologies: Go, Kubernetes", factIds: ["f1"] },
+      ] },
+    ] };
+    const doc = assembled(content);
+    const experience = doc.sections.find((s) => s.key === "experience")!.blocks;
+    expect(experience.slice(0, 5)).toEqual([
+      { kind: "entry", lead: "Harbourline Systems Inc.", detail: "Osaka", dates: "Jan 2024 – Present" },
+      { kind: "subtitle", text: "Staff Engineer" },
+      { kind: "paragraph", text: "A freight marketplace matching carriers to shippers.", factIds: [] },
+      { kind: "bullet", text: "Cut deploys to 5 minutes.", factIds: ["f1"] },
+      { kind: "labelled", label: "Technologies", text: "Go, Kubernetes" },
+    ]);
+    expect(resumeMarkdown(doc)).toContain("A freight marketplace matching carriers to shippers.\n\n- Cut deploys to 5 minutes.\n\n**Technologies:** Go, Kubernetes");
+    const page = resumeSentPage(doc).sections.find((s) => s.heading === "Experience")!.blocks;
+    expect(page.slice(2, 5).map((b) => `${b.kind}:${b.text}`)).toEqual([
+      "paragraph:A freight marketplace matching carriers to shippers.",
+      "bullet:Cut deploys to 5 minutes.",
+      "row:Technologies: Go, Kubernetes",
+    ]);
+    const xml = new PizZip(await resumeDocx(doc, "a4", { title: "t", author: "a" })).file("word/document.xml")!.asText();
+    expect(xml.indexOf("A freight marketplace")).toBeLessThan(xml.indexOf("Cut deploys"));
+    expect(xml.indexOf("Cut deploys")).toBeLessThan(xml.indexOf("Go, Kubernetes"));
+  });
+
+  it("still lays out a stored version written as bullets alone", () => {
+    const experience = assembled().sections.find((s) => s.key === "experience")!.blocks;
+    expect(experience.slice(0, 3).map((b) => b.kind)).toEqual(["entry", "subtitle", "bullet"]);
+  });
+
+  it("counts only bullets against the budget and never bounds the Technologies row, on an edit", () => {
+    const longRow = `Technologies: ${"Kubernetes, ".repeat(30)}`;
+    const content: RenderContent = { sections: [
+      { key: "summary", heading: "Summary", blocks: [block("s", "Platform engineer.", "paragraph")] },
+      { key: NOW, heading: "E", blocks: [block("c", "Context.", "paragraph"), block("b1", "One."), block("b2", "Two."), { id: "t", kind: "row", text: longRow, factIds: [] }] },
+    ] };
+    expect(() => validateResumeBounds(content, spec.employers)).not.toThrow();
+    expect(resumeOverLimit(content)).toEqual([]);
+    expect(() => validateResumeEditShape(content, content)).not.toThrow();
+    const converted = { sections: [content.sections[0]!, { ...content.sections[1]!, blocks: [block("c", "Context.", "bullet"), ...content.sections[1]!.blocks.slice(1)] }] };
+    expect(() => validateResumeEditShape(converted, content)).toThrow();
+  });
+
+  it("sends an over-long context line to be shortened as a context line, not a bullet", () => {
+    const content: RenderContent = { sections: [{ key: NOW, heading: "E", blocks: [block("c", "x".repeat(241), "paragraph"), block("b", "One.")] }] };
+    expect(resumeOverLimit(content).map((o) => o.kind)).toEqual(["context"]);
+  });
+
+  it("tells the model the context line is its to write and the technology list is not", () => {
+    const prompt = buildGenerationPrompt({ ...spec, register: RENDER_DEFINITIONS.english_resume.register });
+    expect(prompt).toContain("The first block may be one paragraph, the context line");
+    expect(prompt).toContain("each employer's Technologies line");
   });
 });

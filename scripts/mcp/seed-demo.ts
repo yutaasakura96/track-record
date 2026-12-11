@@ -95,9 +95,9 @@ async function main() {
     givenNameKana: "みか",
     nameLatin: "Mika Mihon",
     dateOfBirth: "1990-01-01",
-    phone: "000-0000-0000",
+    phone: "090-0000-1234",
     email: DEMO_EMAIL,
-    postalCode: "000-0000",
+    postalCode: "150-0001",
     address: "東京都架空区見本町0-0-0",
     addressKana: "とうきょうと かくうく みほんちょう",
   });

@@ -8574,3 +8574,69 @@ part of this.
   with the reason, and Move to Applied freezes it as sent.
 - **Revisit if:** the owner wants a main and a tailored 職務経歴書 on one application at once, or a
   tailored one ever drops an employer or exceeds a budget in a real proposal.
+
+### [2026-12-11] The résumé gets a context line and a Technologies line; the 履歴書 rows lose the industry and gain a school's country
+
+- **Context:** the rest of #177's template items after the 職務経歴書 (2026-12-09). The owner's
+  hand-made English CV opens each employer with one sentence on what the company or programme was,
+  and closes each role with the technologies used; the generated résumé had bullets alone. The
+  screen showed the 職務経歴書's skills table as labelled lines. The 履歴書 inlined the industry
+  into the 入社 row, gave a school abroad neither its country nor its type, and printed
+  `000-0000-0000` or 「（未入力）」 as readily as a real value.
+- **Decision:** an English résumé's `employer:<id>` section may open with one `paragraph`, the
+  context line, written by the model from the employer's industry, business description and facts:
+  under 25 words, no promotional wording, no outcome, left out when nothing given says what the
+  employer does. It is not counted against the bullet budget, and a context line with no bullet
+  under it is dropped. A paragraph anywhere but first, or a second one, refuses the generation as a
+  wrong block kind always has.
+- **Decision:** each employer's section closes on a `row` reading `Technologies: …`, computed at
+  settle time (`withResumeTechnologies`) by the same ranking as the 職務経歴書's 技術スタック, now
+  shared as `rankStack`: technologies of the cited facts, most-cited first, folded by `skillKey`,
+  formats and protocols removed, curated skills only and in their curated spelling when the author
+  has curated. It differs in three ways: at most 8 (one line, where the 職務経歴書 has 12), never a
+  name in Japanese script (the résumé refuses one), and only employers, not independent projects.
+  Stored on the version, so the diff, the view and the file agree; a row the model writes is
+  dropped. The line bound and the bullet budget do not apply to it.
+- **Decision:** the file prints the context line as a paragraph under the titles and the row as a
+  bold-labelled line after the bullets, in the `.docx`, the PDF and the Markdown; the screen shows
+  both as lines, as it shows the Skills groups. A stored version written as bullets alone fits the
+  new shape unchanged and renders as before. An edit keeps every block's kind, so a bullet cannot
+  be edited into the context line or back.
+- **Decision:** Skills already sat right after the Summary (`assembleResume`); nothing moved.
+- **Decision:** no bullet sub-headings within an employer. The budget is at most five bullets, and
+  a heading over one or two bullets costs a line and groups nothing; the hand-made CV uses them for
+  a single long programme with eight or more. The context line carries the framing a sub-heading
+  would. Revisit if the budget for one employer ever exceeds six.
+- **Decision:** a page line may carry `cells: [label, description]`. `japaneseSentPage` sets it on
+  the rows of the 職務経歴書's skills table, and the screen draws a run of them as a two-column
+  table, label as a row header, each description still a traceable button. A sent copy stored
+  before has no cells and reads as lines; its `text` is unchanged.
+- **Decision:** the 履歴書 入社 row is `会社名　<職種>として入社`; `industry_ja` is no longer printed
+  there. Beside the company it read as part of the name.
+- **Decision:** `educations.country_ja` (migration 0042), a school abroad's country in Japanese,
+  null for a school in Japan. When set, the 学歴 rows (and the 職務経歴書's 学歴, which prints the
+  same rows) lead with it and add the school type from `level` in brackets when the name does not
+  already say it: 中学校, 高等学校, 大学, 大学院. A vocational programme abroad is not a 専門学校
+  and gets no type. The type is never read from the name, as `level` itself is not (2026-09-06).
+- **Decision:** placeholder PII refuses the 履歴書, naming the fields: `428 precondition_failed` at
+  generation (`requireProfile`), and `409` with `placeholder: true` wherever its page or file is
+  built (`collectRirekishoProfile`), which the view says in place of the page with a link to the
+  profile, as it does for a résumé job header the record cannot complete. A filler is a phone of
+  one repeated digit, a real prefix with eight zeros after it, or a counted run; a postal code of
+  one repeated digit; or text that only says it is missing (未入力, なし, TBD, a row of dashes or
+  circles) or contains 未入力. Saving the profile is not refused: a filler is how the form gets saved before the value is to hand, and the document is
+  where it does harm. 100-0000 and 090-0000-1234 pass.
+- **Not done here:** #177's other 履歴書 items — deriving 「契約期間満了のため退職」 from employment
+  type, and 昇進 rows — and the story tables (layout item 8). They were not in this change's scope.
+- **Verified:** `tests/resume.test.ts` (shaping, the row's ranking and filters, the cap, curation,
+  assembly in every format, an old version, edit bounds and kinds, the shorten kind, the prompt),
+  `tests/shokumu-layout.test.ts` (the page's cells), `tests/client/document-page.test.tsx` (the
+  table, an old page as lines, tracing inside the table), `tests/rirekisho-rows.test.ts` (country
+  and type, the 入社 row), `tests/placeholder-pii.test.ts`, `tests/renders.test.ts` (the refusal at
+  generation before the model call, and at the page and download of an accepted version) and
+  `tests/client/document-view.test.tsx`. In a browser against `track_record_e2e` with invented
+  data: the résumé view with a context line and Technologies line, the 職務経歴書's skills as a
+  table with and without tracing, the 履歴書 with a school abroad and an industry-free 入社 row,
+  the refusal over a placeholder phone and address, and the Country field on the education form.
+- **Revisit if:** a Technologies line runs past one line in a real file, or a context line repeats
+  a bullet in a real proposal.

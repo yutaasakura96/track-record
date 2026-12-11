@@ -11,10 +11,11 @@
  * not claims about it, which is why the 履歴書 can be assembled from a stored
  * version whose only generated content is two prose blocks.
  */
+import { placeholderFields, placeholderMessage } from "~/shared/placeholder-pii";
 import { and, asc, eq, isNotNull } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { careerGapNotes, certifications, educations, employers, profiles, roles } from "../db/schema";
-import { preconditionFailed } from "../http/errors";
+import { ApiError, preconditionFailed } from "../http/errors";
 import { storedBytes } from "../db/bytes";
 import type { RirekishoProfile, RirekishoRecord } from "~/render/rirekisho";
 import type { RirekishoPhoto } from "~/render/rirekisho-photo";
@@ -65,6 +66,12 @@ export async function collectRirekishoProfile(
       ["profile"],
     );
   }
+  // As at generation (`requireProfile`): a filler changed in after a version
+  // was accepted is refused here, where every page and file of it is built.
+  // `409`, as every document the record cannot complete today is refused at
+  // its page (`resumeRefusal`), so the screen says it in place of the page.
+  const fillers = placeholderFields(profile);
+  if (fillers.length > 0) throw new ApiError("conflict", placeholderMessage(fillers), { fields: fillers, placeholder: true });
   return profile;
 }
 
@@ -175,6 +182,7 @@ export async function collectRirekishoRecord(
       institution: e.institution,
       institutionJa: e.institutionJa,
       faculty: e.faculty,
+      countryJa: e.countryJa,
       startedOn: e.startedOn,
       endedOn: e.endedOn,
       outcome: e.outcome,
@@ -182,7 +190,6 @@ export async function collectRirekishoRecord(
     })),
     employers: employerRows.filter((e) => !excluded.employer.has(e.id)).map((e) => ({
       nameJa: e.nameJa,
-      industryJa: e.industryJa,
       // Null when the employer has no role recorded, or when the entry role
       // carries no 職種. Both drop the element rather than guessing one.
       shokushuJa: entryRole.get(e.id) ?? null,

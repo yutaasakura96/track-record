@@ -162,7 +162,9 @@ describe("sign-in through an accepted résumé version", () => {
     // The preview reads as the file does: the employer leads its job under Experience.
     const experience = diff.preview.page.sections.find((section) => section.heading === "Experience")!;
     expect(experience.blocks[0]!.text.startsWith(EMPLOYER_FIXTURE.nameLatin)).toBe(true);
-    expect(diff.additions).toBe(2);
+    // The summary, the bullet, and the employer's Technologies line computed from what it cites.
+    expect(diff.additions).toBe(3);
+    expect(experience.blocks.at(-1)!.text).toMatch(/^Technologies: /);
     expect(diff.changes.find((change) => change.target === "block")!.rationale.factIds).toContain(fact.id);
 
     // 10 · Accept it.

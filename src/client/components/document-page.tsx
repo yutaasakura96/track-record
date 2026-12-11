@@ -222,7 +222,44 @@ function SheetTable({ table, index, trace, photo }: { table: Extract<Sheet["bloc
   );
 }
 
-/** Bullets as a list, everything else as lines: a table row of a 履歴書 is a line of its own. */
+/**
+ * A section's blocks in runs: a row that carries two cells — the 職務経歴書's
+ * skills, label | description — joins the run of its neighbours as one table,
+ * and every other block stands alone. A page stored before cells existed has
+ * none, and reads as lines.
+ */
+function runs<T extends { cells?: [string, string] }>(items: T[]): ({ table: false; item: T; index: number } | { table: true; rows: { item: T; index: number }[] })[] {
+  const out: ({ table: false; item: T; index: number } | { table: true; rows: { item: T; index: number }[] })[] = [];
+  items.forEach((item, index) => {
+    const last = out.at(-1);
+    if (!item.cells) out.push({ table: false, item, index });
+    else if (last?.table) last.rows.push({ item, index });
+    else out.push({ table: true, rows: [{ item, index }] });
+  });
+  return out;
+}
+
+/** The two-column table the file sets: the label cell in the heading weight, the description beside it. */
+function CellTable({ rows, description }: { rows: { cells: [string, string]; key: string | number }[]; description: (index: number) => ReactNode }) {
+  return (
+    <div className="min-w-0 max-w-full overflow-x-auto">
+      <table className="w-full border-collapse text-render-body">
+        <tbody>
+          {rows.map((row, index) => (
+            <tr key={row.key}>
+              <th scope="row" className="border border-border px-10 py-6 align-top text-left font-semibold bg-surface-raised">
+                {row.cells[0]}
+              </th>
+              <td className="border border-border px-10 py-6 align-top">{description(index)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Bullets as a list, a table row in its table, everything else as lines: a table row of a 履歴書 is a line of its own. */
 function Blocks({ blocks }: { blocks: SentPage["sections"][number]["blocks"] }) {
   const body = "text-render-body text-text-body";
   if (blocks.every((block) => block.kind === "bullet")) {
@@ -236,8 +273,13 @@ function Blocks({ blocks }: { blocks: SentPage["sections"][number]["blocks"] }) 
   }
   return (
     <div className={`grid gap-6 ${body}`}>
-      {blocks.map((block, index) =>
-        block.kind === "bullet" ? (
+      {runs(blocks).map((run) => {
+        if (run.table) {
+          const rows = run.rows.map(({ item, index }) => ({ cells: item.cells!, key: index }));
+          return <CellTable key={`t${run.rows[0]!.index}`} rows={rows} description={(index) => <span className="whitespace-pre-line">{rows[index]!.cells[1]}</span>} />;
+        }
+        const { item: block, index } = run;
+        return block.kind === "bullet" ? (
           <ul key={index} className="pl-20 list-disc">
             <li>{block.text}</li>
           </ul>
@@ -245,69 +287,77 @@ function Blocks({ blocks }: { blocks: SentPage["sections"][number]["blocks"] }) 
           <p key={index} className="whitespace-pre-line">
             {block.text}
           </p>
-        ),
-      )}
+        );
+      })}
     </div>
   );
 }
 
 /**
  * The blocks of one section, each a button that opens what stands behind it.
- * A bullet stays a list item, so the page still reads as the document does.
+ * A bullet stays a list item, and a table row stays in its table with its
+ * description the button, so the page still reads as the document does.
  */
 function TracedBlocks({ blocks, section, trace }: { blocks: PageBlock[]; section: number; trace: Trace }) {
   const id = useId();
-  const lines = blocks.map((block, index) => {
+  const traced = (block: PageBlock, index: number, text: string) => {
     const key = `${section}.${index}`;
     const open = trace.selected === key;
     const panel = `${id}-${index}`;
-    return {
-      key,
-      bullet: block.kind === "bullet",
-      body: (
-        <>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={open ? panel : undefined}
-            onClick={() => trace.onSelect(open ? null : key)}
-            className={`block w-full text-left rounded-control border px-6 py-2 motion-tone ${block.kind === "bullet" ? "" : "whitespace-pre-line"} ${
-              open ? "bg-mark-selected border-border-active" : "border-transparent hover:bg-hover"
-            }`}
-          >
-            {block.text}
-          </button>
-          {open ? (
-            <div id={panel} className="mt-6 mb-8">
-              {trace.behind(block)}
-            </div>
-          ) : null}
-        </>
-      ),
-    };
-  });
+    return (
+      <>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={open ? panel : undefined}
+          onClick={() => trace.onSelect(open ? null : key)}
+          className={`block w-full text-left rounded-control border px-6 py-2 motion-tone ${block.kind === "bullet" ? "" : "whitespace-pre-line"} ${
+            open ? "bg-mark-selected border-border-active" : "border-transparent hover:bg-hover"
+          }`}
+        >
+          {text}
+        </button>
+        {open ? (
+          <div id={panel} className="mt-6 mb-8">
+            {trace.behind(block)}
+          </div>
+        ) : null}
+      </>
+    );
+  };
 
   const body = "text-render-body text-text-body";
-  if (lines.every((line) => line.bullet)) {
+  if (blocks.every((block) => block.kind === "bullet")) {
     return (
       <ul className={`grid gap-4 pl-20 list-disc ${body}`}>
-        {lines.map((line) => (
-          <li key={line.key}>{line.body}</li>
+        {blocks.map((block, index) => (
+          <li key={`${section}.${index}`}>{traced(block, index, block.text)}</li>
         ))}
       </ul>
     );
   }
   return (
     <div className={`grid gap-4 ${body}`}>
-      {lines.map((line) =>
-        line.bullet ? (
-          <ul key={line.key} className="pl-20 list-disc">
-            <li>{line.body}</li>
+      {runs(blocks).map((run) => {
+        if (run.table) {
+          const rows = run.rows.map(({ item, index }) => ({ cells: item.cells!, key: `${section}.${index}`, item, index }));
+          return (
+            <CellTable
+              key={`t${rows[0]!.key}`}
+              rows={rows}
+              description={(at) => traced(rows[at]!.item, rows[at]!.index, rows[at]!.cells[1])}
+            />
+          );
+        }
+        const { item: block, index } = run;
+        return block.kind === "bullet" ? (
+          <ul key={`${section}.${index}`} className="pl-20 list-disc">
+            <li>{traced(block, index, block.text)}</li>
           </ul>
         ) : (
-          <div key={line.key}>{line.body}</div>
-        ),
-      )}
+          <div key={`${section}.${index}`}>{traced(block, index, block.text)}</div>
+        );
+      })}
     </div>
   );
 }

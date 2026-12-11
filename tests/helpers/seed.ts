@@ -99,7 +99,7 @@ export const PROFILE_FIXTURE = {
   nameLatin: "Yosuke Aoki",
   dateOfBirth: "1994-11-01",
   gender: null,
-  phone: "080-0000-0000",
+  phone: "080-0000-1234",
   email: "yosuke@example.invalid",
   postalCode: "150-0001",
   address: "東京都渋谷区神宮前0-0-0",

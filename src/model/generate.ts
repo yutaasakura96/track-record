@@ -610,6 +610,7 @@ How to shorten a line:
 - Keep the number. If the line states a quantity, a duration, a count, a version or a percentage, the rewrite states it too.
 - Write only from the line and the facts given with it. Add no number, technology, date or outcome that they do not state.
 - A bullet stays one sentence, opens with a past-tense action verb and states the outcome. A summary stays one paragraph, and names no employer.
+- A context line stays one sentence saying what the employer or programme was and what the work there was for. It is not a bullet and states no outcome of the author's.
 - English only. No first-person pronouns. No adjectives of self-assessment: no "successfully", "expertly", "cutting-edge", "passionate".
 - A fact marked restricted is generalised: describe the work without naming the client or any system that identifies them.
 - Aim well inside the limit, not at it: count the characters or the words of the rewrite before returning it.`;
@@ -653,7 +654,7 @@ export function linesToShorten(content: RenderContent, facts: readonly RenderFac
         }
       : {
           id: over.block.id,
-          kind: "bullet",
+          kind: over.kind,
           text: over.block.text,
           limit: `at most ${BULLET_CHARACTER_LIMIT} characters`,
           facts: cited(over.block.factIds),
