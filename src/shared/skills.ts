@@ -66,9 +66,19 @@ const SKILL_ALIASES: Record<string, string> = {
 /** Width, case, spaces and the punctuation names differ by (`Node.js`, `NodeJS`, `node js`) folded away. */
 const foldSkill = (name: string): string => name.normalize("NFKC").toLowerCase().replace(/[\s._/-]+/gu, "");
 
-/** The key two spellings of one skill share: `zod` and `Zod`, `S3` and `AWS S3`. */
+/**
+ * A version after the name (`Next.js 15`, `Kotlin 2.4`, `Java 17`). The import
+ * tags a fact with the version its source names, and the author curates the
+ * bare name, so without this `Next.js 15` was not the curated `Next.js` and the
+ * 職務経歴書 dropped it from the 技術スタック of the employer it was built at.
+ * One or two digits only, so a product number (`Microsoft 365`, `SQL Server
+ * 2019`) stays part of the name.
+ */
+const TRAILING_VERSION = /\s+v?\d{1,2}(?:\.\d+)*(?:\.x)?\s*$/iu;
+
+/** The key two spellings of one skill share: `zod` and `Zod`, `S3` and `AWS S3`, `Next.js` and `Next.js 15`. */
 export function skillKey(name: string): string {
-  const folded = foldSkill(name);
+  const folded = foldSkill(name.replace(TRAILING_VERSION, ""));
   const alias = SKILL_ALIASES[folded];
   return alias === undefined ? folded : foldSkill(alias);
 }

@@ -338,3 +338,21 @@ describe("both stories are buildable on the same terms", () => {
     expect(chaptersMatchPlan(keys.slice(1), PLAN)).toBe(false);
   });
 });
+
+describe("what the drafts of 2026-12-11 got wrong, held as register text", () => {
+  it("keeps a system's configuration values out of both stories", () => {
+    for (const kind of ["career_story_en", "career_story_ja"] as const) {
+      expect(RENDER_DEFINITIONS[kind].register, kind).toContain("A system's settings are not evidence.");
+    }
+  });
+
+  it("holds the résumé and the 職務経歴書 to the same screening rules: no claim told twice, no effort as an outcome", () => {
+    for (const kind of ["english_resume", "shokumu_keirekisho"] as const) {
+      const register = RENDER_DEFINITIONS[kind].register;
+      expect(register, kind).toContain("No two bullets read as the same claim.");
+      expect(register, kind).toContain("Effort is not an outcome.");
+    }
+    // 職務経歴 is printed newest first, so the summary above it opens on the current work.
+    expect(RENDER_DEFINITIONS.shokumu_keirekisho.register).toContain("It opens on the current work");
+  });
+});
