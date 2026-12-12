@@ -1372,7 +1372,8 @@ export function useApplicationActions(id: string) {
     void queryClient.invalidateQueries({ queryKey: keys.sentCopies(id) });
   };
   const edit = useMutation({
-    mutationFn: (body: ApplicationFields | ApplicationNotes) => api<Application>(base, { method: "PATCH", ...json(body) }),
+    mutationFn: (body: (ApplicationFields & { jobDescription?: string }) | ApplicationNotes) =>
+      api<Application>(base, { method: "PATCH", ...json(body) }),
     onSuccess: settled,
   });
   const stand = useMutation({

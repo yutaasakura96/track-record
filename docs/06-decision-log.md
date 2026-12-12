@@ -8856,3 +8856,16 @@ part of this.
 - **Unchanged:** a failed import still never reads as a finished one. "Nothing was found to review",
   the words of a finished import with no facts, stays its own case, and no failure says to finish.
 - **Verified:** `tests/client/fact-review.test.tsx`, and on the verify instance.
+
+### [2026-12-12] A job can be added without reading its posting
+
+- **Context:** #209. Add a job had one way forward, **Read it**, a model call; typing the fields was
+  offered only after a reading failed. So every application cost a call, even with the company and
+  the position known or no posting text at all.
+- **Decision:** **Fill it in yourself** opens the check step without reading. The posting is
+  optional on create and stored as `""`, so the column stays `not null`. It can be added once under
+  The job, and a pasted one is still never replaced (`docs/07` §9b). A tailored document is refused
+  (`428`) while there is none, and its buttons say why, because a tailored document is written
+  against the posting and one made without it would be the main document under another name.
+- **Verified:** `tests/applications.test.ts`, `tests/application-documents.test.ts`,
+  `tests/client/applications.test.tsx`, and on the verify instance.

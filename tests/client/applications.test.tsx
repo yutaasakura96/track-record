@@ -413,6 +413,33 @@ describe("the job an application is for", () => {
     expect(await screen.findByText(/add the position, and check that the company is right/)).toBeTruthy();
     expect(screen.getByText("Position not filled in")).toBeTruthy();
   });
+
+  // Issue #209: a job added by hand gets its posting under The job, once.
+  it("takes the job description under Edit when there is none, and says tailoring needs it", async () => {
+    const bare = application(FERNHILL, "2026-10-02", { jobDescription: "" });
+    const { api, user } = openOne(FERNHILL, "2026-10-02", {
+      [`GET ${AT}`]: bare,
+      [`PATCH ${AT}`]: ({ body }: Call) => application(FERNHILL, "2026-10-02", body as Partial<Application>),
+    });
+    expect(await screen.findByText(/No job description yet\. Add it with Edit/)).toBeTruthy();
+    const tailor = screen.getByRole("button", { name: "Make a tailored résumé" }) as HTMLButtonElement;
+    expect(tailor.disabled).toBe(true);
+    expect(tailor.title).toBe("Add the job description under The job first. A tailored document is written against it.");
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.click(screen.getByLabelText("Job description"));
+    await user.paste(POSTING);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.writes()).toEqual([`PATCH ${AT}`]));
+    expect(api.bodyOf("PATCH", AT)).toMatchObject({ jobDescription: POSTING });
+  });
+
+  it("offers no job description field when one was pasted", async () => {
+    const { user } = openOne(FERNHILL, "2026-10-02");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.queryByLabelText("Job description")).toBeNull();
+  });
 });
 
 describe("adding a job", () => {
@@ -436,6 +463,42 @@ describe("adding a job", () => {
     await user.paste(text);
     await user.click(screen.getByRole("button", { name: "Read it" }));
   }
+
+  // Issue #209: adding a job never needs the model, and the posting is optional.
+  it("adds a job by hand with Fill it in yourself, reading nothing", async () => {
+    const made = application(at("not_applied", { not_applied: TODAY }), TODAY, { jobDescription: "" });
+    const { api, user, pathname } = open({ [CREATE]: made, [`GET ${AT}`]: made });
+    await user.click(await screen.findByRole("button", { name: "Fill it in yourself" }));
+
+    expect(await screen.findByRole("heading", { name: "The job" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Check what was read" })).toBeNull();
+    expect(screen.getByText(/No job description\. You can track this job now/)).toBeTruthy();
+    await user.type(screen.getByLabelText("Company"), "Fernhill Robotics");
+    await user.type(screen.getByLabelText("Position"), "Senior Backend Engineer");
+    await user.click(screen.getByRole("button", { name: "Save application" }));
+
+    await waitFor(() => expect(pathname()).toBe(AT.replace("/api", "")));
+    expect(api.writes()).toEqual([CREATE]);
+    expect(api.bodyOf("POST", "/api/applications")).toMatchObject({
+      company: "Fernhill Robotics",
+      position: "Senior Backend Engineer",
+      jobDescription: "",
+    });
+  });
+
+  it("keeps a pasted posting when the fields are filled in by hand", async () => {
+    const made = application(at("not_applied", { not_applied: TODAY }), TODAY);
+    const { api, user } = open({ [CREATE]: made, [`GET ${AT}`]: made });
+    await user.click(await screen.findByLabelText("Job description"));
+    await user.paste(POSTING);
+    await user.click(screen.getByRole("button", { name: "Fill it in yourself" }));
+    await user.type(await screen.findByLabelText("Company"), "Fernhill Robotics");
+    await user.type(screen.getByLabelText("Position"), "Senior Backend Engineer");
+    await user.click(screen.getByRole("button", { name: "Save application" }));
+
+    await waitFor(() => expect(api.writes()).toEqual([CREATE]));
+    expect(api.bodyOf("POST", "/api/applications")).toMatchObject({ jobDescription: POSTING });
+  });
 
   it("reads the pasted text and shows what was read to check, having saved nothing", async () => {
     const { api, user } = open({ [READ]: READING });

@@ -53,6 +53,9 @@ import { PHOTO_NOTICE } from "~/shared/photo";
 import { TAILORED_MOTIVATION_NOTICE } from "~/shared/rirekisho-notice";
 import { SAVED_FROM_CLAUDE, savedFromClaude } from "../format";
 
+/** Said on every tailoring button while the application has no posting text (#209). */
+const NO_POSTING = "Add the job description under The job first. A tailored document is written against it.";
+
 const CARD = "min-w-0 bg-card border border-border rounded-tile px-14 py-12 grid gap-8 content-start";
 const ROW =
   "flex flex-wrap items-center gap-x-12 gap-y-8 max-phone:flex-col max-phone:items-stretch max-phone:gap-6 px-10 py-12 border-b border-border-inner last:border-b-0";
@@ -148,14 +151,24 @@ export function ResumePanel({
     />
   );
 
+  // A job added by hand may have no posting yet (#209), and a tailored document is written against it.
+  const noPosting = application.jobDescription.trim() === "";
+  const tailorBlocked = busy || noPosting;
+  const tailorReason = busy ? "Working…" : NO_POSTING;
+
   const makeTailored = (variant: "primary" | "ghost") => (
-    <Button variant={variant} onClick={() => void tailor("english_resume")} disabled={busy} disabledReason="Working…">
+    <Button variant={variant} onClick={() => void tailor("english_resume")} disabled={tailorBlocked} disabledReason={tailorReason}>
       Make a tailored résumé
     </Button>
   );
 
   const makeTailoredShokumu = (variant: "primary" | "ghost") => (
-    <Button variant={variant} onClick={() => void tailor("shokumu_keirekisho")} disabled={busy} disabledReason="Working…">
+    <Button
+      variant={variant}
+      onClick={() => void tailor("shokumu_keirekisho")}
+      disabled={tailorBlocked}
+      disabledReason={tailorReason}
+    >
       Make a tailored 職務経歴書
     </Button>
   );
@@ -172,6 +185,7 @@ export function ResumePanel({
       <NotesForm
         application={application}
         busy={busy}
+        blocked={wide && noPosting ? NO_POSTING : null}
         submitLabel={wide ? "Make a tailored 履歴書" : null}
         onSubmit={(notes) =>
           wide
@@ -584,12 +598,15 @@ function SentLine({ applicationId, copy }: { applicationId: string; copy: SentCo
 function NotesForm({
   application,
   busy,
+  blocked = null,
   submitLabel,
   onSubmit,
   onCancel,
 }: {
   application: Pick<Application, "motivationNote" | "kibouNote">;
   busy: boolean;
+  /** Why the submit cannot run yet, said on it: the posting a tailored 履歴書 needs (#209). */
+  blocked?: string | null;
   /** `null` saves the notes alone, in a window too narrow to open the review. */
   submitLabel: string | null;
   onSubmit: (notes: ApplicationNotes) => void;
@@ -643,7 +660,7 @@ function NotesForm({
         </span>
       </label>
       <span className="flex flex-wrap items-center gap-8">
-        <Button type="submit" variant="primary" disabled={busy} disabledReason="Working…">
+        <Button type="submit" variant="primary" disabled={busy || blocked !== null} disabledReason={busy ? "Working…" : (blocked ?? undefined)}>
           {submitLabel ?? "Save your notes"}
         </Button>
         {onCancel ? (

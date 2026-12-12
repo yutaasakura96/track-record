@@ -1729,6 +1729,12 @@ that is wrong, then save.` `Next:` `check the three fields, then save the applic
 - **Each step opens with the keyboard in it**: the first field of Step 2, the text on the way back.
 - **A failed or empty reading is the hand-typed path**, not a dead end: Step 2 opens with the
   fields empty.
+- **`Fill it in yourself` opens Step 2 without reading** (#209): no model call, the panel headed
+  `The job`, the intro `Type in the company and the position, and any key requirements you want to
+  keep in view.`, and the fields empty. The text, when one was pasted, is kept and saved with the
+  application; with none, one line says `No job description. You can track this job now; a tailored
+  résumé needs one, added under The job.` The link and the 20,000-character limit are checked as
+  for `Read it`.
 
 **States**
 

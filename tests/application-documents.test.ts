@@ -284,6 +284,23 @@ describe("choosing the documents for a job", () => {
   });
 });
 
+describe("a tailored document for a job with no posting yet (#209)", () => {
+  it.each(["english_resume", "rirekisho", "shokumu_keirekisho"])(
+    "refuses a tailored %s until the job description is added, and makes it after",
+    async (kind) => {
+      const made = (await (await client.post("/api/applications", { company: JOB.company, position: JOB.position })).json()) as Detail;
+
+      const refused = await client.post(`/api/applications/${made.id}/tailored/${kind}`);
+      expect(refused.status).toBe(428);
+      expect(JSON.stringify(await refused.json())).toContain("Add the job description under The job first.");
+      expect((await client.json<Detail>(`/api/applications/${made.id}`)).documents).toEqual([]);
+
+      expect((await client.patch(`/api/applications/${made.id}`, { jobDescription: POSTING })).status).toBe(200);
+      expect((await client.post(`/api/applications/${made.id}/tailored/${kind}`)).status).toBe(201);
+    },
+  );
+});
+
 describe("a tailored résumé made from the application", () => {
   it("is stored from the job description, put on the application, and generated like any document", async () => {
     const made = await add();

@@ -8,7 +8,10 @@
  * reading is only ever a proposal: every field it filled can be corrected.
  *
  * Adding a job never depends on the reading. When it fails, or finds nothing,
- * the same fields open empty to type in.
+ * the same fields open empty to type in. **Fill it in yourself** opens them
+ * without reading at all (issue #209): no model call, and the posting text is
+ * optional. A job with none can be tracked but not tailored for until it has
+ * some, added under The job.
  *
  * The job description is somebody else's text. It is kept with the
  * application and is never read as a source of facts about the author.
@@ -52,6 +55,8 @@ export function NewApplicationScreen() {
   });
   const [jobDescription, setJobDescription] = useState("");
   const [reading, setReading] = useState<Reading | null>(null);
+  /** The fields were opened by Fill it in yourself: nothing was read, so nothing is "what was read". */
+  const [byHand, setByHand] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
   // Each step opens with the keyboard where the work is: the text, then the
@@ -86,6 +91,7 @@ export function NewApplicationScreen() {
       return setFailure("A link to the posting starts with https://");
     }
     setFailure(null);
+    setByHand(false);
 
     // Every reading replaces the fields, and one that fails empties them: what
     // is checked is never an earlier text's reading.
@@ -97,6 +103,23 @@ export function NewApplicationScreen() {
       setFields((current) => ({ ...current, company: "", position: "", requirements: [] }));
       setReading({ failed: true, note: creditsMessage(error) ?? undefined });
     }
+    setStep("check");
+  };
+
+  /** The fields, empty, with nothing read and nothing sent to the model. */
+  const fillIn = () => {
+    const text = jobDescription.trim();
+    if (text.length > JOB_DESCRIPTION_MAX) {
+      return setFailure(
+        `A job description can be at most ${count(JOB_DESCRIPTION_MAX)} characters. This one is ${count(text.length)}.`,
+      );
+    }
+    if (link !== "" && !/^https?:\/\/\S+$/i.test(link)) {
+      return setFailure("A link to the posting starts with https://");
+    }
+    setFailure(null);
+    setReading(null);
+    setByHand(true);
     setStep("check");
   };
 
@@ -135,9 +158,9 @@ export function NewApplicationScreen() {
   if (step === "text") {
     return (
       <ApplicationsFrame title="Add a job" crumb>
-        <ScreenIntro next="paste the text of the posting below.">
-          Paste the job description. The company, the position and the key requirements are read out of it, and
-          you check them before anything is saved.
+        <ScreenIntro next="paste the text of the posting and press Read it, or fill the fields in yourself.">
+          Read it reads the company, the position and the key requirements out of a pasted job description, and you
+          check them before anything is saved. Fill it in yourself skips the reading; the posting is then optional.
         </ScreenIntro>
 
         <Panel heading="New application">
@@ -187,6 +210,9 @@ export function NewApplicationScreen() {
                 <Link to="/applications" className={CANCEL}>
                   Cancel
                 </Link>
+                <Button type="button" variant="ghost" onClick={fillIn}>
+                  Fill it in yourself
+                </Button>
                 <Button type="submit" variant="primary">
                   Read it
                 </Button>
@@ -202,11 +228,13 @@ export function NewApplicationScreen() {
   return (
     <ApplicationsFrame title="Add a job" crumb>
       <ScreenIntro next={nextOf(reading)}>
-        This is what was read from the job description. Correct anything that is wrong, then save.
+        {byHand
+          ? "Type in the company and the position, and any key requirements you want to keep in view."
+          : "This is what was read from the job description. Correct anything that is wrong, then save."}
       </ScreenIntro>
 
       <Panel
-        heading="Check what was read"
+        heading={byHand ? "The job" : "Check what was read"}
         action={
           <Button type="button" variant="bare" onClick={() => move("text")}>
             Back to the text
@@ -219,8 +247,13 @@ export function NewApplicationScreen() {
               {reading.note ?? "The job description could not be read just now. Type the fields in; your text is kept."}
             </p>
           ) : null}
-          <JobFields value={fields} onChange={edit} read />
+          <JobFields value={fields} onChange={edit} read={!byHand} />
           {link ? <p className="text-small text-text-muted break-all">Link: {link}</p> : null}
+          {byHand && jobDescription.trim() === "" ? (
+            <p className="text-small text-text-muted">
+              No job description. You can track this job now; a tailored résumé needs one, added under The job.
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-8">
             <span className="flex-1 text-smaller text-text-muted">
               Saved as Not applied. You choose its résumé next.
