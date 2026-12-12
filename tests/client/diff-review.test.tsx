@@ -82,10 +82,10 @@ const FIRST_DIFF = {
   },
 };
 
-const open = (p: Proposal, routes: Routes = {}) =>
+const open = (p: Proposal, routes: Routes = {}, diff: unknown = DIFF) =>
   mount(`/proposals/${PROPOSAL}`, {
     [`GET /api/proposals/${PROPOSAL}`]: p,
-    [`GET /api/proposals/${PROPOSAL}/diff`]: DIFF,
+    [`GET /api/proposals/${PROPOSAL}/diff`]: diff,
     ...routes,
   });
 
@@ -220,9 +220,36 @@ describe("a pending proposal", () => {
     expect(await screen.findByText("Accepting replaces your Résumé (English) with v4.")).toBeTruthy();
     expect(
       screen.getByText(
-        "v3 and every earlier version stay restorable. 1 private fact in your record was not used. 2 unverified facts were left out until promoted.",
+        "v3 and every earlier version stay restorable. 1 private fact in your record was not used. 2 facts the source does not state were left out until you confirm them.",
       ),
     ).toBeTruthy();
+  });
+
+  // Issue #213: a regeneration opens on the document it proposes, the diff one press away.
+  it("opens a regeneration on the proposed document, with what changed said once, and compares on request", async () => {
+    const { user } = open(proposal(), {}, { ...DIFF, preview: FIRST_DIFF.preview });
+
+    expect(await screen.findByText("Cut the zentrel batch to nine minutes.")).toBeTruthy();
+    expect(screen.getByText(/Changes from v3: 1 line added, 1 removed\. This is v4 as it would read\./)).toBeTruthy();
+    expect(screen.queryByText("Change 1 of 1")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Compare with v3" }));
+    expect(await screen.findByText("Change 1 of 1")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Read v4 as a document" }));
+    expect(await screen.findByText("Cut the zentrel batch to nine minutes.")).toBeTruthy();
+  });
+
+  it("puts what to fix before sending first, each with the way to it, and folds the rest", async () => {
+    const warning =
+      "2 employers have no 事業内容 line, so the 職務経歴書 prints none under them: Zentrel Works, Quillset. Add one to each employer on the Record.";
+    open(proposal({ warnings: [warning] }));
+
+    const fix = await screen.findByRole("region", { name: "To fix before sending" });
+    expect(fix.textContent).toContain(warning);
+    expect(within(fix).getByRole("link", { name: "Open the Record" }).getAttribute("href")).toBe("/record");
+    const info = screen.getByText("For your information").closest("details")!;
+    expect(info.open).toBe(false);
+    expect(info.textContent).toContain("v3 and every earlier version stay restorable.");
   });
 
   it("opens on the first change rather than on an empty rationale", async () => {

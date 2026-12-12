@@ -270,14 +270,20 @@ export function withTechStacks(
 /* ------------------------------------------------------------- warnings */
 
 /**
- * One advisory per employer the 職務経歴書 includes with no confirmed 事業内容
- * line (issue #177). Never blocking: the employer prints without the row, and
- * the author adds the line once, on the career timeline. Names come from the
- * record; nothing here quotes a fact.
+ * The advisory for the employers the 職務経歴書 includes with no confirmed
+ * 事業内容 line (issue #177): one line naming them all, not one each (#213),
+ * which stacked four identical sentences over the review's buttons. Never
+ * blocking: an employer prints without the row, and the author adds the line
+ * once, on the Record. Names come from the record; nothing here quotes a fact.
  */
 export function businessLineWarnings(spec: Pick<RenderSpec, "kind" | "employers">): string[] {
   if (spec.kind !== "shokumu_keirekisho") return [];
-  return spec.employers
-    .filter((e) => !e.businessLineJa?.trim())
-    .map((e) => `${e.name} has no 事業内容 line, so the 職務経歴書 prints none under it. Add one to the employer on the Record.`);
+  const missing = spec.employers.filter((e) => !e.businessLineJa?.trim()).map((e) => e.name);
+  if (missing.length === 0) return [];
+  if (missing.length === 1) {
+    return [`${missing[0]} has no 事業内容 line, so the 職務経歴書 prints none under it. Add one to the employer on the Record.`];
+  }
+  return [
+    `${missing.length} employers have no 事業内容 line, so the 職務経歴書 prints none under them: ${missing.join(", ")}. Add one to each employer on the Record.`,
+  ];
 }

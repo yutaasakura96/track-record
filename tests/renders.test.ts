@@ -642,8 +642,12 @@ describe("the proposal", () => {
     const second = (await (
       await generate(resumeFrom([{ text: "Reduced nightly batch runtime to 90 minutes", factIds: [record.measuredPublic.id] }]))
     ).json()) as { proposalId: string };
-    const secondDiff = await client.json<{ preview: unknown }>(`/api/proposals/${second.proposalId}/diff`);
-    expect(secondDiff.preview).toBeNull();
+    // Since #213 a regeneration carries its document too, so the review opens on it.
+    const secondDiff = await client.json<typeof firstDiff>(`/api/proposals/${second.proposalId}/diff`);
+    expect(secondDiff.preview?.page.sections.flatMap((s) => s.blocks.map((b) => b.text))).toContain(
+      "Reduced nightly batch runtime to 90 minutes",
+    );
+    expect(secondDiff.changes.length).toBeGreaterThan(0);
   });
 
   it("cites the facts and the source line behind a change", async () => {

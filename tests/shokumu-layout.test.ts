@@ -245,4 +245,19 @@ describe("事業内容 (issue #177)", () => {
     ]);
     expect(businessLineWarnings({ ...spec, kind: "english_resume" })).toEqual([]);
   });
+
+  // Issue #213: one line naming every employer, not one sentence each.
+  it("names every employer with no line in one warning", () => {
+    const spec = {
+      kind: "shokumu_keirekisho" as const,
+      employers: [
+        employer({ id: "a", name: "架空商事株式会社", businessLineJa: null }),
+        employer({ id: "b", name: "株式会社サンプル", businessLineJa: "" }),
+        employer({ id: "c", name: "例示工業株式会社", businessLineJa: "国内向け物流事業" }),
+      ],
+    };
+    expect(businessLineWarnings(spec)).toEqual([
+      "2 employers have no 事業内容 line, so the 職務経歴書 prints none under them: 架空商事株式会社, 株式会社サンプル. Add one to each employer on the Record.",
+    ]);
+  });
 });

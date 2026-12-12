@@ -8973,3 +8973,18 @@ part of this.
   the mapping. The proposal footer and the download refusal say the same in their own sentences.
 - **Verified:** `tests/client/fact-review.test.tsx`, `tests/client/master-document.test.tsx`,
   `tests/client/record.test.tsx`, and on the verify instance.
+
+### [2026-12-12] A proposal is read as a document first, and its notes say what to fix
+
+- **Context:** #213. A regeneration opened as a side-by-side line diff: the 職務経歴書's took 69
+  changes, mostly "no matching line" and "removed", so the author could not read what the new
+  document said. The footer stacked about nine notes, four of them the same 事業内容 sentence, with
+  the things to fix mixed into reassurance. With #208, Claude's saves land here too.
+- **Decision:** the diff endpoint sends the proposed document for every proposal, and the review
+  opens on it, as a first version always has, with the counts in one line and `Compare with vN`
+  for the split view. The footer splits into `To fix before sending` (warnings, grouped, each with
+  the way to its fix) and a folded `For your information`. `businessLineWarnings` names every
+  employer in one line.
+- **Kept:** the split view itself, the per-change rationale, and every action and its order.
+- **Verified:** `tests/client/diff-review.test.tsx`, `tests/renders.test.ts`,
+  `tests/shokumu-layout.test.ts`, and on the verify instance.

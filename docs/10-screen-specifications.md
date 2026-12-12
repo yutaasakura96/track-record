@@ -357,6 +357,16 @@ words.`
 **Purpose.** Decide whether a regenerated document replaces the current one. The gate that makes
 generation safe.
 
+**Read first, compare second** (#213). A proposal for a document that has a version opens on the
+proposed document, laid out as a first version is, under a strip `Changes from vN: A lines added, R
+removed. This is vM as it would read.` and **`Compare with vN`** (ghost), which opens the split view
+below; its strip offers `Read vM as a document` back. `GET /api/proposals/:id/diff` now carries
+`preview` for every proposal; one without it opens on the split view. **The footer's notes are two
+groups:** `To fix before sending`, the proposal's warnings, each once (the 職務経歴書's missing
+事業内容 lines are one line naming every employer), with `Open the Record` where the fix is there;
+and `For your information`, folded: what stays restorable, what was withheld, and where names and
+dates come from. The actions are unchanged.
+
 **Interaction model:** GitHub split-view review, at a fraction of the density.
 
 ### Layout
