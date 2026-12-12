@@ -357,6 +357,20 @@ describe("what the drafts of 2026-12-11 got wrong, held as register text", () =>
   });
 });
 
+describe("the Japanese documents of 2026-12-12 told finished work with 〜ています", () => {
+  it("holds every Japanese register to the past tense for finished work", () => {
+    for (const kind of ["rirekisho", "shokumu_keirekisho", "career_story_ja"] as const) {
+      expect(RENDER_DEFINITIONS[kind].register, kind).toContain("Finished work is told in the past tense.");
+    }
+  });
+
+  it("keeps commands, ports and system names out of both stories, not only inherited settings", () => {
+    for (const kind of ["career_story_en", "career_story_ja"] as const) {
+      expect(RENDER_DEFINITIONS[kind].register, kind).toContain("The same holds for any system, built or inherited");
+    }
+  });
+});
+
 describe("what the 履歴書 draft of 2026-12-12 got wrong, held as register text", () => {
   it("tells the 履歴書's through-line from the current work, with an earlier field as a closing clause", () => {
     const register = RENDER_DEFINITIONS.rirekisho.register;

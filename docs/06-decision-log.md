@@ -8808,3 +8808,26 @@ part of this.
   on the earlier field and was dismissed. Held by `tests/career-story.test.ts`.
 - **Revisit if:** a future import is again many documents at once, or the monthly model spend for
   imports becomes worth a 24-hour wait.
+
+### [2026-12-12] Japanese documents tell finished work in the past tense, and a story names no command or port
+
+- **Context:** #117 asked for the 2026-10-17 evaluation to be rerun on the Japanese downloads once
+  the English fixes had landed: layout, the gap warning, word-level diffs and register. It was run
+  on 2026-12-12 against the accepted production versions, built by the download's own code path and
+  opened in Microsoft Word.
+- **Layout:** the 履歴書 is two A4 pages and the 職務経歴書 five, both in Word and in the app's own
+  PDF, with no row split and every table aligned. The Japanese story is sixteen pages in Word.
+- **The gap warning** fires on generation as it should, and on this record names only the missing
+  志望動機, which the main 履歴書 deliberately leaves to the author.
+- **Word-level diffs** are read on the rewrites below, in Diff Review, before they are accepted.
+- **Register — two defects, both now rules:**
+  - About 85 of the story's 420 sentences end 〜ています, many of them narrating work that ended
+    (「在籍しています」「この会社を離れています」), and the 職務経歴書's summary says a previous job
+    「に従事しています」. `JAPANESE_FROM_A_BILINGUAL_RECORD`, shared by every Japanese register, now
+    says finished work is 〜ました and 〜ています is only for what is true now.
+  - The story still carries port numbers, command switches, system procedure names and backup
+    windows, because the 2026-12-11 rule named only a system the author "inherited or reproduced".
+    Both story registers now extend it to any system, keeping a figure that is an outcome.
+- **Decision:** the 職務経歴書 and the Japanese story are rewritten through the Track Record connector
+  after the release, never through the app's Generate, which bills the API.
+- **Verified:** `tests/career-story.test.ts`.

@@ -43,3 +43,7 @@ proxy-capture-*.txt
 # Playwright (issue #33): traces and the HTML report from `npm run test:e2e`.
 test-results/
 playwright-report/
+
+# `npm run verify` state: the Worker pid and log, a session token for track_record_verify,
+# and evidence (screenshots, ARIA snapshots, reports) from invented data only.
+.verify/

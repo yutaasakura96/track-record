@@ -73,7 +73,8 @@ const ENGLISH_FROM_A_BILINGUAL_RECORD = `Language — English, throughout:
  */
 const JAPANESE_FROM_A_BILINGUAL_RECORD = `Language — Japanese, throughout:
 - The record behind this document is partly English. A field in the lists below that opens with ${ENGLISH_ONLY_LABEL} is held only in English. Write what it says in Japanese, or leave it out. Never copy an English sentence or phrase into the document.
-- Names are the exception: an employer, a school, a project, a role title or a certification is named exactly as its list below writes it, even where that is English, and a technology, product or service keeps its own name (Java, AWS, Kubernetes).`;
+- Names are the exception: an employer, a school, a project, a role title or a certification is named exactly as its list below writes it, even where that is English, and a technology, product or service keeps its own name (Java, AWS, Kubernetes).
+- **Finished work is told in the past tense.** A job that ended, a role held before, a thing built, found or decided is 〜ました (or, in a 体言止め section, a noun or 連用形 that reads as done), never 〜ています: 「2016年から8年間在籍しました」, not 「在籍しています」; 「2024年6月に退職しました」, not 「離れています」. 〜ています is only for what is true now — the current job, a course still being taken, a habit the author still keeps.`;
 
 /**
  * What a screening document's bullets have to avoid on top of their own
@@ -350,7 +351,8 @@ Register:
 - Keep the number. If a fact behind a paragraph carries a quantity, a duration, a count, a version or a percentage, the paragraph states it.
 - A paragraph runs about 400 characters. The hand-maintained story this one replaces runs about 17,000 characters across 39 paragraphs, and its longest chapter is the employer it has the most facts about. That is the shape to aim at, and it is reached by having something to say rather than by padding a thin paragraph with words no fact supports.
 - No chapter restates another, and no chapter summarises the whole story. The closing chapter is about what comes next, not a recap.
-- A system's settings are not evidence. Connection strings, buffer sizes, timeouts, flags and other configuration values of a system the author inherited or reproduced say nothing an interviewer asks about, and they describe an employer's or client's internals. Say what was reproduced and why it mattered, not the values.`;
+- A system's settings are not evidence. Connection strings, buffer sizes, timeouts, flags and other configuration values of a system the author inherited or reproduced say nothing an interviewer asks about, and they describe an employer's or client's internals. Say what was reproduced and why it mattered, not the values.
+- The same holds for any system, built or inherited: no port numbers, command lines and their switches, system table or procedure names, file names, backup or maintenance windows, or retention periods. Name the tool and say what the work established — 「接続方向を実測して要求を通した」, not the commands that measured it. A figure that is an outcome (a time cut, a count of defects, an RPO agreed with a client) stays.`;
 
 /**
  * The fifth buildable render, and the JA half of S11's pair.
@@ -381,7 +383,8 @@ Register:
 - Keep the number. If a fact behind a paragraph carries a quantity, a duration, a count, a version or a percentage, the paragraph states it.
 - A paragraph runs about 200 characters. The hand-maintained story this one replaces runs about 8,500 characters across 39 paragraphs — half the English story's characters for the same content, because Japanese says in one character roughly what English says in two — and its longest chapter is the employer it has the most facts about. That is the shape to aim at, and it is reached by having something to say rather than by padding.
 - No chapter restates another, and no chapter summarises the whole story. The closing chapter is about what comes next, not a recap.
-- A system's settings are not evidence. Connection strings, buffer sizes, timeouts, flags and other configuration values of a system the author inherited or reproduced say nothing an interviewer asks about, and they describe an employer's or client's internals. Say what was reproduced and why it mattered, not the values.`;
+- A system's settings are not evidence. Connection strings, buffer sizes, timeouts, flags and other configuration values of a system the author inherited or reproduced say nothing an interviewer asks about, and they describe an employer's or client's internals. Say what was reproduced and why it mattered, not the values.
+- The same holds for any system, built or inherited: no port numbers, command lines and their switches, system table or procedure names, file names, backup or maintenance windows, or retention periods. Name the tool and say what the work established — 「接続方向を実測して要求を通した」, not the commands that measured it. A figure that is an outcome (a time cut, a count of defects, an RPO agreed with a client) stays.`;
 
 /**
  * The register a tailored document of a kind is written in, where it is not
