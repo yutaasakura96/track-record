@@ -57,6 +57,28 @@ What may be said and to whom — one of Public, Restricted or Private. Independe
 equally non-optional. Private never reaches a render.
 _Avoid_: Confidentiality, sensitivity, classification.
 
+**On screen** (since #214, `src/client/components/fact-words.tsx`): the screens never print these
+names. They ask the two questions the names answer, and say one status derived from both. Code, the
+schema, the API, the MCP tools and `docs/` keep the names above.
+
+| Term | Asked as | Answer on screen |
+|---|---|---|
+| Provenance Measured | Is it stated in the source? | Yes, with a number |
+| Provenance Attested | Is it stated in the source? | Yes, without a number |
+| Provenance Generated | Is it stated in the source? | No, it was inferred |
+| Disclosure Public | Who may read it? | Anyone |
+| Disclosure Restricted | Who may read it? | Employers, with the client unnamed |
+| Disclosure Private | Who may read it? | Only me |
+
+| Both settings | Status |
+|---|---|
+| Measured or Attested, and Public | In your documents |
+| Measured or Attested, and Restricted | In your documents, client unnamed |
+| Generated (and not Private) | Kept out: not confirmed |
+| Private | Kept out: private |
+
+Measured also carries `Backed by a number`. "Promote" and "promotion" are not said anywhere.
+
 ## Awaiting review
 
 **Candidate**:

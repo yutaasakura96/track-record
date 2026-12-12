@@ -92,7 +92,7 @@ export function ConsentScreen() {
               ))}
             </ul>
             <p className="mt-16 text-small text-text-muted">
-              Private facts, and facts nobody has graded past Generated, stay out of every document, as they
+              Private facts, and facts the source does not state until you confirm them, stay out of every document, as they
               do here. Nothing it writes becomes a version of a document until you accept it.
             </p>
             <div className="mt-26 flex gap-12">

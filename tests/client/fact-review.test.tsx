@@ -415,8 +415,10 @@ describe("the guide to this screen", () => {
     const guide = screen.getByRole("region", { name: "How to review" });
     expect(within(guide).getByText("Facts are accepted into your record as they are found. You do not have to open them.")).toBeTruthy();
     expect(within(guide).getByText("A flagged fact says why. Press Explain this for more, in plain words.")).toBeTruthy();
-    expect(within(guide).getByText("Worth")).toBeTruthy();
-    expect(guide.textContent).toContain("Generated: not stated in the passage.");
+    expect(within(guide).getByText("Is it stated in the source?")).toBeTruthy();
+    expect(guide.textContent).toContain("No, it was inferred: the importer read it between the lines.");
+    // Plain words only (#214): the enum names are for code and docs.
+    for (const term of ["Measured", "Attested", "Generated", "Restricted", "promote"]) expect(guide.textContent).not.toContain(term);
     expect(screen.getByText("4 facts left to review.")).toBeTruthy();
   });
 
@@ -484,7 +486,7 @@ describe("a candidate card", () => {
     });
     const generated = await card("f-generated");
 
-    expect(within(generated).getByText("Draft · not usable")).toBeTruthy();
+    expect(within(generated).getByText("Not confirmed · kept out")).toBeTruthy();
     const accept = within(generated).getByRole("button", { name: "Accept" });
     expect((accept as HTMLButtonElement).disabled).toBe(false);
     await user.click(accept);
@@ -541,8 +543,8 @@ describe("a candidate card", () => {
     });
     const attested = await card("f-attested");
 
-    await user.click(within(attested).getByRole("radio", { name: "Measured" }));
-    await user.click(within(attested).getByRole("radio", { name: "Private" }));
+    await user.click(within(attested).getByRole("radio", { name: "Yes, with a number" }));
+    await user.click(within(attested).getByRole("radio", { name: "Only me" }));
     const picker = await within(attested).findByRole("combobox", { name: "Employer" });
     await user.selectOptions(picker, "emp-test-1");
 
@@ -573,7 +575,7 @@ describe("a candidate card", () => {
     });
     const attested = await card("f-attested");
 
-    await user.click(within(attested).getByRole("radio", { name: "Measured" }));
+    await user.click(within(attested).getByRole("radio", { name: "Yes, with a number" }));
 
     expect((await within(attested).findByRole("alert")).textContent).toBe("That claim is too long to save.");
     expect(toneOf(within(attested).getByRole("alert"))).toBe("removed");
@@ -590,7 +592,7 @@ describe("a candidate card", () => {
     });
     const attested = await card("f-attested");
 
-    await user.click(within(attested).getByRole("radio", { name: "Measured" }));
+    await user.click(within(attested).getByRole("radio", { name: "Yes, with a number" }));
 
     expect((await within(attested).findByRole("alert")).textContent).toBe(
       "The server could not be reached. Try again.",
@@ -631,7 +633,7 @@ describe("a candidate card", () => {
 
     await user.click(within(attested).getByRole("button", { name: "Accept" }));
     await within(attested).findByRole("alert");
-    await user.click(within(attested).getByRole("radio", { name: "Measured" }));
+    await user.click(within(attested).getByRole("radio", { name: "Yes, with a number" }));
 
     await waitFor(() => expect(within(attested).queryByRole("alert")).toBeNull());
   });
@@ -650,9 +652,9 @@ describe("the rail", () => {
     open(RESOLVED);
     await card("f-open");
 
-    expect(screen.getByText("1 shareable")).toBeTruthy();
+    expect(screen.getByText("1 in your documents")).toBeTruthy();
     expect(screen.getByText("1 private")).toBeTruthy();
-    expect(screen.getByText("1 need promotion")).toBeTruthy();
+    expect(screen.getByText("1 kept out until you confirm them")).toBeTruthy();
     expect(finishIn("header").textContent).toBe("Finish later");
     expect(screen.getByText("4 of 5 reviewed")).toBeTruthy();
   });
@@ -972,12 +974,12 @@ describe("re-grading an accepted fact (issue #37)", () => {
     open([PORTFOLIO]);
     const block = within(await card("f-measured")).getByRole("region", { name: "Likely already in your record" });
 
-    expect(within(block).getByText("Graded by default · attested")).toBeTruthy();
+    expect(within(block).getByText("Answered by the importer: Yes, without a number")).toBeTruthy();
     const grades = within(block).getByRole("group", { name: "Re-grade" });
     expect(within(grades).getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Measured",
-      "Attested",
-      "Generated",
+      "Yes, with a number",
+      "Yes, without a number",
+      "No, it was inferred",
       "Reject",
     ]);
     // Actions, not a radio group: nothing reads as already chosen.
@@ -990,7 +992,7 @@ describe("re-grading an accepted fact (issue #37)", () => {
     });
     const grades = within(await card("f-measured")).getByRole("group", { name: "Re-grade" });
 
-    await user.click(within(grades).getByRole("button", { name: "Attested" }));
+    await user.click(within(grades).getByRole("button", { name: "Yes, without a number" }));
 
     await waitFor(() => expect(api.writes()).toEqual(["POST /api/facts/f-old-3/regrade"]));
     expect(api.bodyOf("POST", "/api/facts/f-old-3/regrade")).toEqual({ provenance: "attested" });
@@ -1015,7 +1017,7 @@ describe("re-grading an accepted fact (issue #37)", () => {
     });
     const block = within(await card("f-measured")).getByRole("region", { name: "Likely already in your record" });
 
-    await user.click(within(block).getByRole("button", { name: "Measured" }));
+    await user.click(within(block).getByRole("button", { name: "Yes, with a number" }));
 
     expect((await within(block).findByRole("alert")).textContent).toBe(
       "A Measured fact needs a passage in the source that proves it.",
@@ -1186,7 +1188,7 @@ describe("an import whose facts were accepted on arrival (issue #57)", () => {
     const plain = await card("f-attested");
     await user.click(within(plain).getByRole("button", { name: "Change" }));
     const panel = within(plain).getByRole("region", { name: "Change this fact" });
-    await user.click(within(panel).getByRole("radio", { name: "Generated" }));
+    await user.click(within(panel).getByRole("radio", { name: "No, it was inferred" }));
 
     await waitFor(() => expect(api.writes()).toEqual(["POST /api/facts/f-attested/regrade"]));
     expect(api.bodyOf("POST", "/api/facts/f-attested/regrade")).toEqual({ provenance: "generated" });
@@ -1198,7 +1200,7 @@ describe("an import whose facts were accepted on arrival (issue #57)", () => {
     });
     const priv = await card("f-private");
     await user.click(within(priv).getByRole("button", { name: "Change" }));
-    await user.click(within(within(priv).getByRole("region", { name: "Change this fact" })).getByRole("radio", { name: "Restricted" }));
+    await user.click(within(within(priv).getByRole("region", { name: "Change this fact" })).getByRole("radio", { name: "Employers, with the client unnamed" }));
 
     await waitFor(() => expect(api.writes()).toEqual(["PATCH /api/facts/f-private"]));
     expect(api.bodyOf("PATCH", "/api/facts/f-private")).toEqual({ disclosure: "restricted" });

@@ -254,6 +254,18 @@ likely matches shows nothing, not an empty block.
   keep their collapsed form. A candidate with no employer shows no block, because matching is
   within an employer; picking one on the card brings it.
 
+**Fact wording, since #214.** Wherever this screen (and Quick capture, Flagged, the Record and the
+career record) names a fact's two settings, it uses `CONTEXT.md`'s on-screen words, not the enum
+names: the resolved card's meta line is a plain status (`In your documents`, `In your documents,
+client unnamed`, `Kept out: not confirmed`, `Kept out: private`, `Rejected: never used`, with
+`· Backed by a number` on a printable Measured fact), not `ACCEPTED · MEASURED · RESTRICTED`; the
+Worth control is asked `Is it stated in the source?` (`Yes, with a number`, `Yes, without a
+number`, `No, it was inferred`) and the Who control `Who may read it?` (`Anyone`, `Employers, with
+the client unnamed`, `Only me`), each with its one-line note on hover and in How to review; the
+rail's legend reads `N in your documents · N private · N kept out until you confirm them`; and no
+screen says "promote". Where the older text below names `Worth`, `Who`, `Measured` and the rest, it
+means these controls.
+
 **Card, resolved state:** collapses to icon + claim + mono `ACCEPTED · MEASURED · PUBLIC` meta line
 + `Undo`, on `card-recessed`. An accepted claim stays `text-strong`; a rejected one is `text-dim`
 with a strikethrough. Neither is dimmed with opacity, which was `.78` and `.5` until 2026-10-05 and

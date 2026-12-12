@@ -55,3 +55,11 @@ export const PROVENANCE_CHOICES: { value: Fact["provenance"]; label: string; not
 
 /** "Backed by a number": the one Provenance value worth a badge of its own. */
 export const BACKED_BY_A_NUMBER = "Backed by a number";
+
+/** A fact's one line wherever it is listed: whether it will print, in words. */
+export function statusLine(fact: Pick<Fact, "status" | "provenance" | "disclosure">): string {
+  if (fact.status === "rejected") return "Rejected: never used";
+  if (fact.status === "candidate") return "To review";
+  const status = FACT_STATUS[factStatus(fact)];
+  return fact.provenance === "measured" && printable(factStatus(fact)) ? `${status} · ${BACKED_BY_A_NUMBER}` : status;
+}

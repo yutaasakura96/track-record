@@ -434,12 +434,8 @@ function Provenance({ facts }: { facts: MasterFact[] }) {
               )}
               <span className="text-row font-medium text-text-strong">{row.plain}</span>
             </div>
-            <p className="mt-4 pl-14 text-small text-text-body">
-              <span className="mr-6 border border-border-control rounded-chip px-6 py-2 text-smaller text-text-muted">
-                {row.term}
-              </span>
-              {row.about}
-            </p>
+            {/* The plain words only (#214): the enum's name is for code and docs. */}
+            <p className="mt-4 pl-14 text-small text-text-body">{row.about}</p>
           </li>
         ))}
       </ul>

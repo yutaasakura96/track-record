@@ -51,6 +51,7 @@ import { resolveRanges, type MarkRange } from "../markdown/ranges";
 import { useReviewStore, type FactFilter, type SourceView } from "../stores/review";
 import { revealInBand, scrollToBand } from "../scroll";
 import { relative } from "../format";
+import { DISCLOSURE_CHOICES, PROVENANCE_CHOICES, statusLine } from "../components/fact-words";
 
 export function FactReview() {
   const { importId } = useParams({ from: "/imports/$importId" });
@@ -755,16 +756,16 @@ function FactRail({
       <div className="px-16 py-14 border-t border-border-subtle">
         <p className="flex items-center gap-12 text-smaller mb-10">
           <span className="text-measured-text" title="Accepted facts a document may use.">
-            {shareable} shareable
+            {shareable} in your documents
           </span>
-          <span className="text-private" title="Accepted facts kept in your record and never put in a document.">
+          <span className="text-private" title="Accepted facts only you may read: kept in your record, never put in a document.">
             {priv} private
           </span>
           <span
             className="text-generated-text"
-            title="Accepted facts still graded Generated. They stay out of every document until you grade them Measured or Attested."
+            title="Accepted facts the source does not state. They stay out of every document until you answer Yes to whether the source states them."
           >
-            {needsPromotion} need promotion
+            {needsPromotion} kept out until you confirm them
           </span>
         </p>
         {failure ? (
@@ -902,9 +903,8 @@ function FactCard({
           {fact.claim}
         </p>
         <div className="mt-8 flex items-center gap-10">
-          <Mono className="text-text-faint">
-            {fact.status} · {fact.provenance} · {fact.disclosure}
-          </Mono>
+          {/* What it means for the documents, in words (#214), not the three enum values. */}
+          <span className="text-smaller text-text-faint">{statusLine(fact)}</span>
           {fact.status === "accepted" ? (
             <button
               type="button"
@@ -1008,7 +1008,7 @@ function FactCard({
       <div className="flex items-center gap-8">
         {fact.evidence ? <Mono className="text-text-dimmer">L{fact.evidence.lineNumber}</Mono> : null}
         {isGenerated ? (
-          <Mono className="text-generated-text">Draft · not usable</Mono>
+          <Mono className="text-generated-text">Not confirmed · kept out</Mono>
         ) : null}
         {isPrivate ? <Mono className="text-private">Private · never shared</Mono> : null}
       </div>
@@ -1028,8 +1028,8 @@ function FactCard({
       {isGenerated ? (
         <div className="mt-10">
           <Notice tone="generated">
-            Inferred by the importer — this is not stated in the source. Promote it to Attested or
-            Measured before it can appear in a document.
+            Inferred by the importer: the source does not state it. It stays out of every document
+            until you answer Yes to whether the source states it.
           </Notice>
         </div>
       ) : null}
@@ -1060,7 +1060,7 @@ function FactCard({
           Reject
         </Button>
         {isGenerated ? (
-          <span className="text-smaller text-generated-text">Kept out of documents until promoted</span>
+          <span className="text-smaller text-generated-text">Kept out of documents until you confirm it</span>
         ) : null}
         <Button
           variant="primary"
@@ -1101,35 +1101,44 @@ export function ClaimEditor({
   );
 }
 
+const PROVENANCE_TONE = { measured: "measured", attested: "accent", generated: "generated" } as const;
+const DISCLOSURE_TONE = { public: "measured", restricted: "restricted", private: "private" } as const;
+
+/** Provenance, asked as a question (#214). The answers' words are `fact-words.tsx`'s, shared with the Record. */
 export function WorthControl({ value, onChange }: { value: Fact["provenance"]; onChange: (value: Fact["provenance"]) => void }) {
   return (
     <SegmentedControl
-      label="Worth"
+      label="Is it stated in the source?"
       value={value}
       onChange={onChange}
-      segments={[
-        { value: "measured", label: "Measured", tone: "measured", hint: WORTH.measured },
-        { value: "attested", label: "Attested", tone: "accent", hint: WORTH.attested },
-        { value: "generated", label: "Generated", tone: "generated", hint: WORTH.generated },
-      ]}
+      segments={PROVENANCE_CHOICES.map((choice) => ({
+        value: choice.value,
+        label: choice.label,
+        tone: PROVENANCE_TONE[choice.value],
+        hint: choice.note,
+      }))}
     />
   );
 }
 
+/** Disclosure, asked as a question (#214). */
 export function WhoControl({ value, onChange }: { value: Fact["disclosure"]; onChange: (value: Fact["disclosure"]) => void }) {
   return (
     <SegmentedControl
-      label="Who"
+      label="Who may read it?"
       value={value}
       onChange={onChange}
-      segments={[
-        { value: "public", label: "Public", tone: "measured", hint: WHO.public },
-        { value: "restricted", label: "Restricted", tone: "restricted", hint: WHO.restricted },
-        { value: "private", label: "Private", tone: "private", hint: WHO.private },
-      ]}
+      segments={DISCLOSURE_CHOICES.map((choice) => ({
+        value: choice.value,
+        label: choice.label,
+        tone: DISCLOSURE_TONE[choice.value],
+        hint: choice.note,
+      }))}
     />
   );
 }
+
+
 
 /**
  * The facts still waiting from before the importer accepted on its own, sorted
@@ -1169,22 +1178,6 @@ function SortWaiting({ count, sort }: { count: number; sort: ReturnType<typeof u
   );
 }
 
-/**
- * What the three controls on a card ask, in the author's words rather than the
- * schema's (`docs/10` Screen 1, "How to review"; PRD §5). Said once in the guide
- * and again on hover over each value, so the two cannot drift.
- */
-const WORTH = {
-  measured: "A number the passage states.",
-  attested: "True and yours, but not a number.",
-  generated: "Not stated in the passage. It stays out of every document until you change it.",
-} as const;
-
-const WHO = {
-  public: "Can go to any employer.",
-  restricted: "Used only in general terms, with the client unnamed.",
-  private: "Stays in your record and is never put in a document.",
-} as const;
 
 const GUIDE_KEY = "track-record:review-guide";
 
@@ -1235,19 +1228,23 @@ function HowToReview() {
             <li>A flagged fact says why. Press Explain this for more, in plain words.</li>
             <li>
               To check one, read the highlighted passage on the left, then press Change on its card
-              to reword it, set its worth, set who may read it, or reject it.
+              to reword it, say whether the source states it, say who may read it, or reject it.
             </li>
           </ol>
           <dl className="grid gap-6">
-            <GuideTerm term="Worth" meaning="how you know it.">
-              <b className="font-medium text-text-strong">Measured</b>: {lower(WORTH.measured)}{" "}
-              <b className="font-medium text-text-strong">Attested</b>: {lower(WORTH.attested)}{" "}
-              <b className="font-medium text-text-strong">Generated</b>: {lower(WORTH.generated)}
+            <GuideTerm term="Is it stated in the source?" meaning="">
+              {PROVENANCE_CHOICES.map((choice) => (
+                <span key={choice.value}>
+                  <b className="font-medium text-text-strong">{choice.label}</b>: {lower(choice.note)}{" "}
+                </span>
+              ))}
             </GuideTerm>
-            <GuideTerm term="Who" meaning="who may read it.">
-              <b className="font-medium text-text-strong">Public</b>: {lower(WHO.public)}{" "}
-              <b className="font-medium text-text-strong">Restricted</b>: {lower(WHO.restricted)}{" "}
-              <b className="font-medium text-text-strong">Private</b>: {lower(WHO.private)}
+            <GuideTerm term="Who may read it?" meaning="">
+              {DISCLOSURE_CHOICES.map((choice) => (
+                <span key={choice.value}>
+                  <b className="font-medium text-text-strong">{choice.label}</b>: {lower(choice.note)}{" "}
+                </span>
+              ))}
             </GuideTerm>
             <GuideTerm term="Where" meaning="the employer it happened at." />
           </dl>
@@ -1272,7 +1269,8 @@ function GuideTerm({
   return (
     <div>
       <dt>
-        <span className="font-semibold text-text-strong">{term}</span>, {meaning}
+        <span className="font-semibold text-text-strong">{term}</span>
+        {meaning ? `, ${meaning}` : null}
       </dt>
       {children ? <dd className="mt-2">{children}</dd> : null}
     </div>
@@ -1364,11 +1362,7 @@ function LikelyMatches({ importId, matches }: { importId: string; matches: Likel
   );
 }
 
-const GRADES: { value: Fact["provenance"]; label: string }[] = [
-  { value: "measured", label: "Measured" },
-  { value: "attested", label: "Attested" },
-  { value: "generated", label: "Generated" },
-];
+const GRADES: { value: Fact["provenance"]; label: string }[] = PROVENANCE_CHOICES.map(({ value, label }) => ({ value, label }));
 
 /**
  * The re-grade of an accepted fact whose provenance is not the author's — the
@@ -1396,7 +1390,9 @@ function RegradeLine({
 
   return (
     <div className="mt-6 grid gap-6">
-      <Mono className="text-text-faint">Graded by default · {provenance}</Mono>
+      <span className="text-smaller text-text-faint">
+        Answered by the importer: {PROVENANCE_CHOICES.find((choice) => choice.value === provenance)?.label}
+      </span>
       <div role="group" aria-label="Re-grade" className="flex flex-wrap items-center gap-4">
         {GRADES.map((grade) => (
           <Button

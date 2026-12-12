@@ -8958,3 +8958,18 @@ part of this.
   on the next read, which is the same thing a moment later.
 - **Verified:** `tests/client/record.test.tsx`, `tests/client/overview.test.tsx`,
   `tests/client/phone-width.test.tsx`, and on the verify instance.
+
+### [2026-12-12] The screens say what a fact's settings mean, not their names
+
+- **Context:** #214. Every fact card printed `ACCEPTED · MEASURED · RESTRICTED`, its controls were
+  labelled `Worth` and `Who` over the six enum values, the rail counted "N need promotion", and the
+  proposal footer said "Restricted, so check the wording". The values were explained, but the author
+  had to learn six terms and a verb to answer whether a fact will appear in a document and how
+  carefully it must be worded, and the first depends on both settings at once.
+- **Decision:** the domain terms stay in code, the schema, the API, the MCP tools and `docs/`. The
+  screens ask `Is it stated in the source?` and `Who may read it?`, with answers in plain words,
+  and say one status derived from both. The words live in one module (`fact-words.tsx`), used by
+  Fact Review, the Record, Quick capture, Flagged and the career record, and `CONTEXT.md` carries
+  the mapping. The proposal footer and the download refusal say the same in their own sentences.
+- **Verified:** `tests/client/fact-review.test.tsx`, `tests/client/master-document.test.tsx`,
+  `tests/client/record.test.tsx`, and on the verify instance.
