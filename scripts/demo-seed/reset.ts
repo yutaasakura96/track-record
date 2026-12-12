@@ -28,6 +28,8 @@ export const RESET_ORDER = [
   s.skillCurations,
   s.renderInclusions,
   s.capturePromptDismissals,
+  // What the app's own model calls cost (#220): the demo's history, not the author's.
+  s.modelCalls,
   s.careerGapNotes,
   s.certifications,
   s.educations,
