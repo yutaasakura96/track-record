@@ -17,11 +17,13 @@ import { Link } from "@tanstack/react-router";
 import { failureText, useFactAction, useMasterDocument, type Employer } from "../api";
 import { useDocumentLanguageStore } from "../stores/document-language";
 import type { MasterDocument, MasterFact } from "~/shared/master-document";
-import { Button } from "./ui";
+import { Button, Select } from "./ui";
 import { FACT_STATUS, factStatus, PROVENANCE_CHOICES, DISCLOSURE_CHOICES } from "./fact-words";
 
 const QUIET_BUTTON = "text-smaller text-accent-link hover:text-accent-link-hover px-4 -ml-4 rounded-chip";
-const SELECT = "min-h-control bg-surface-raised border border-border-control rounded-control px-10 py-6 text-small text-text-strong outline-none focus:shadow-ring";
+/** The look of a control here; `Select` owns a select's height (`docs/06`, 2026-12-12, #221). */
+const SELECT_BOX = "bg-surface-raised border border-border-control rounded-control px-10 py-6 text-small text-text-strong outline-none focus:shadow-ring";
+const TEXTAREA = "min-h-control bg-surface-raised border border-border-control rounded-control px-10 py-6 text-small text-text-strong outline-none focus:shadow-ring";
 
 /** Every achievement filed under a job, project by project, as the career record groups them. */
 function factsOf(doc: MasterDocument, employerId: string | null): { project: string | null; facts: MasterFact[] }[] {
@@ -175,44 +177,45 @@ function AchievementForm({
         value={claim}
         rows={2}
         onChange={(event) => setClaim(event.target.value)}
-        className={`${SELECT} resize-y`}
+        className={`${TEXTAREA} resize-y`}
       />
       <div className="flex flex-wrap items-end gap-12">
         <label className="grid gap-4 text-smaller text-text-secondary" htmlFor={ids.who}>
           Who may read it
-          <select id={ids.who} value={disclosure} onChange={(event) => setDisclosure(event.target.value as MasterFact["disclosure"])} className={SELECT}>
+          <Select height="inline" id={ids.who} value={disclosure} onChange={(event) => setDisclosure(event.target.value as MasterFact["disclosure"])} className={SELECT_BOX}>
             {DISCLOSURE_CHOICES.map((choice) => (
               <option key={choice.value} value={choice.value}>
                 {choice.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="grid gap-4 text-smaller text-text-secondary" htmlFor={ids.source}>
           Is it stated in the source?
-          <select
+          <Select
+            height="inline"
             id={ids.source}
             value={provenance}
             onChange={(event) => setProvenance(event.target.value as MasterFact["provenance"])}
-            className={SELECT}
+            className={SELECT_BOX}
           >
             {PROVENANCE_CHOICES.filter((choice) => fact.source || choice.value !== "measured").map((choice) => (
               <option key={choice.value} value={choice.value}>
                 {choice.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label className="grid gap-4 text-smaller text-text-secondary" htmlFor={ids.job}>
           Job
-          <select id={ids.job} value={employer} onChange={(event) => setEmployer(event.target.value)} className={SELECT}>
+          <Select height="inline" id={ids.job} value={employer} onChange={(event) => setEmployer(event.target.value)} className={SELECT_BOX}>
             <option value="">No job</option>
             {employers.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.nameLatin ?? e.nameJa}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       {failure ? (

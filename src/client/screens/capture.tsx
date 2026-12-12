@@ -41,7 +41,7 @@ import {
 import { CONTROL, PhoneFrame } from "../components/application-chrome";
 import { FlagLine } from "../components/flags";
 import { ScreenIntro } from "../components/screen-intro";
-import { Button, Mono, Panel } from "../components/ui";
+import { Button, Mono, Panel, Select } from "../components/ui";
 import { statusLine } from "../components/fact-words";
 import { useFlashStore } from "../stores/flash";
 import { ClaimEditor, WhoControl, WorthControl } from "./fact-review";
@@ -379,7 +379,7 @@ function FiledUnder({ value, onChange, label }: { value: string; onChange: (valu
   const employers = useEntities<Employer>("employers").data?.items ?? [];
   const projects = useEntities<Project>("projects").data?.items ?? [];
   return (
-    <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className={CONTROL}>
+    <Select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)} className={CONTROL}>
       <option value="">Not said</option>
       {employers.length > 0 ? (
         <optgroup label="Employers">
@@ -400,7 +400,7 @@ function FiledUnder({ value, onChange, label }: { value: string; onChange: (valu
         </optgroup>
       ) : null}
       <option value="none">No employer</option>
-    </select>
+    </Select>
   );
 }
 
@@ -620,7 +620,7 @@ function FiledEmployer({
   const employers = useEntities<Employer>("employers").data?.items ?? [];
   if (disabled) return <p className="text-small text-text-muted">Filed through its project.</p>;
   return (
-    <select aria-label="Employer" value={value} onChange={(event) => onChange(event.target.value)} className={CONTROL}>
+    <Select aria-label="Employer" value={value} onChange={(event) => onChange(event.target.value)} className={CONTROL}>
       {value === "" ? <option value="">Unfiled</option> : null}
       {employers.map((employer) => (
         <option key={employer.id} value={`employer:${employer.id}`}>
@@ -628,7 +628,7 @@ function FiledEmployer({
         </option>
       ))}
       <option value="none">No employer</option>
-    </select>
+    </Select>
   );
 }
 
