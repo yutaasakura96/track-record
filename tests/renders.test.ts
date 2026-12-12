@@ -488,6 +488,18 @@ describe("generation is blocked rather than producing an empty document", () => 
     expect(general.status).toBe(201);
   });
 
+  it("gives the résumé the curation for its Technologies lines, and an employer's named clients to the prompt (issue #177)", async () => {
+    const record = await seedRecord();
+    const { items } = await client.json<{ items: { id: string }[] }>("/api/employers");
+    expect((await client.patch(`/api/employers/${items[0]!.id}`, { namedClients: " Kakuu Motors \n\n架空自動車" })).status).toBe(200);
+    await client.put("/api/skills/curation", { groups: [{ name: "Batch work", skills: ["Airflow"] }] });
+    await generate(resumeFrom([{ text: "Cut nightly batch runtime", factIds: [record.measuredPublic.id] }]));
+    const sent = model.generationInputs.at(-1)!.spec;
+    expect(sent.stackCuration).toEqual([{ name: "Batch work", nameJa: null, skills: ["Airflow"] }]);
+    expect(sent.curatedSkills).toBeNull();
+    expect(sent.employers[0]!.namedClients).toEqual(["Kakuu Motors", "架空自動車"]);
+  });
+
   it("states the reason when nothing has been accepted", async () => {
     const response = await client.post("/api/renders/english_resume/generate");
     expect(response.status).toBe(428);

@@ -8748,3 +8748,22 @@ part of this.
   under a `WRANGLER_LOG_PATH` folder.
 - **Revisit if:** the server stops again in CI. Read `wrangler-logs/` in the artifact before
   re-running anything.
+
+### [2026-12-12] A client the author clears is named; the résumé's Technologies lines read the curation
+
+- **Context:** the owner wants well-known clients named, since a client's reputation is evidence.
+  The prompt generalised every restricted fact, and almost every fact naming a client had been
+  imported Restricted or Private with the name generalised out of its claim. Making the few
+  naming facts Public was not enough: the first regeneration still wrote "a client programme".
+  The same regeneration showed the résumé's Technologies lines unfiltered (an encoding, generic
+  terms, two spellings of one service). `collectRenderInputs` loads the curation only for a render
+  whose model writes a skills section, and the résumé's Skills block comes from the record.
+- **Decision:** `employers.named_clients` (migration 0044) lists the clients from that job that
+  documents may name, as they are to be written. The employer's prompt line carries them, and the
+  generalisation rule names its one exception: a client listed there is named wherever the work
+  for it is described, including the context line. It is per employer because the record files
+  client work under employers and holds no projects.
+- **Decision:** `RenderSpec.stackCuration` carries the curation to the résumé's Technologies
+  filter without putting it in the prompt. `withResumeTechnologies` reads it first.
+- **Verified:** `tests/resume.test.ts` (the prompt line and the exception) and
+  `tests/renders.test.ts` (the résumé's inputs carry the curation and the named clients).

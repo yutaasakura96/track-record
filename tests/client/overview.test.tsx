@@ -1503,7 +1503,7 @@ describe("filing a new document at import", () => {
     id: "emp-test-qorvane",
     nameJa: "株式会社コルヴェイン",
     nameLatin: "Qorvane Labs K.K.",
-    businessDescription: null, businessLineJa: null,
+    businessDescription: null, businessLineJa: null, namedClients: null,
     industryJa: null, city: null,
     capitalYen: null,
     headcount: null,
