@@ -693,6 +693,12 @@ On 2026-10-22 the issue #109 worker opened the same demo-record résumé in Micr
 macOS and saved it as a PDF from Word, with no error or repair prompt; the comparison with the app's
 own PDF is in `docs/06` that day. The owner's own check of item 1 is still outstanding.
 
+**Item 2 was run on 2026-12-12** against the accepted production 履歴書: opened in Microsoft Word
+on macOS with no error or repair prompt, page setup 595.3 × 841.9 pt (A4), two pages, saved as PDF
+from Word and read page by page. The grid's columns line up on both pages, the photo sits inside its
+cell, the 学歴・職歴 header repeats at the top of page 2, and no row splits across the break. What a
+physical printer does to the margins is not covered; the PDF is what a printer is sent.
+
 **Item 4 is runnable, and its structural half was run on 2026-09-13** against the first generated
 pair. Both stories became `buildable` that day. The structure is not a judgement and is not read by
 hand: both are generated from one computed chapter plan and a generation whose chapters do not match

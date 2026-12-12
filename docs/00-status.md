@@ -2,12 +2,15 @@
 
 **Project:** track-record
 **Phase:** 7 — Build
-**Updated:** 2026-10-16
+**Updated:** 2026-12-12
 
 ## Done
 
 - Planning: `docs/01`–`13`, ADRs in `docs/adr/`, decisions in `docs/06-decision-log.md`.
 - Build issues through #28 closed (`gh issue list --state closed`).
+- **The back catalogue (M3), closed 2026-12-12** (#35, #38, #39; decision log, that date): all 14
+  documents imported into production and accepted by the importer, all five renders regenerated and
+  accepted, attribution clean on each. The Message Batches path and a lower effort are not built.
 - CI: `.github/workflows/ci.yml` runs lint, typecheck and the full suite against docker-compose
   Postgres and the Neon HTTP proxy.
 
@@ -29,7 +32,7 @@ are marked as the owner's in each issue.
   day by the `pg_dump` procedure in `docs/12` §5 (decision log, that date). The monthly restore drill
   stays manual for now.
 - #33, the Playwright half of the end-to-end smoke test (`docs/11-testing-plan.md` §2.9).
-- **The back-catalogue import (M3)**, in order: #35 the document-level employer and the first
+- **The back-catalogue import (M3)**, closed 2026-12-12 (see Done). It ran in order: #35 the document-level employer and the first
   portfolio (the code half is built, decision log 2026-10-02; the import, its review and the
   measurement are the owner's, in production after the merge), the first review to use #36's
   overlap flag and #37's re-grade; #38 the remaining portfolios; #39 all five renders regenerated.

@@ -903,7 +903,6 @@ than a vague "later". Scattered deferrals get forgotten; a register gets read.
 | # | Item | Trigger / note |
 |---|---|---|
 | 2 | **Provider bake-off** — Opus 5 vs Kimi K3 vs GPT-5.6 Terra on Japanese renders | **Dropped 2026-09-21** (`docs/06`). Anthropic stays the only provider |
-| 4 | **The Message Batches path**, and a lower extraction effort | Decided from the numbers `npm run measure:import` prints for one portfolio imported at today's setting (#92; `06`, 2026-10-16), in an entry of its own. The multi-file queue (`09` Flow 8) left this row on 2026-10-16 and was built by #93 |
 | 5 | **`docx` / `docxtemplater` Workers spike** | **Done 2026-09-08** (`docs/06`). Both libraries run on workerd; 履歴書 work is no longer gated on it |
 | 5b | **`.docx` text extraction** via `fflate` + OOXML walk | Built by #94 with `.pdf` (`06`, 2026-10-16): some of the author's documents are Word |
 

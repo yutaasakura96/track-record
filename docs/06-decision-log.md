@@ -8778,3 +8778,33 @@ part of this.
   automaker", and the context line names the client the work served. The examples use a
   `<client>` placeholder rather than an invented name, which a model could copy into a real
   document.
+
+### [2026-12-12] The back catalogue is in; the Message Batches path and a lower effort are not built
+
+- **Context:** #35, #38 and #39 closed the back-catalogue feature (`06`, 2026-09-28) on the owner's
+  import, review and acceptance steps, and #35 owed a measurement deciding the batch path and the
+  extraction effort (`03` §12 row 4, `06` 2026-10-16). The owner asked on 2026-12-12 for every
+  remaining step to be done for them rather than handed back.
+- **Measured** in production, with `npm run measure:import -- --version <id> --url` against each of
+  the 14 source document versions, all imported 2026-11-03 at today's setting (adaptive thinking at
+  `high`): 997 chunks, none failed and none without recorded usage. Estimated $97.45 at the standard
+  price and $48.72 at the Message Batches price. Output tokens are 3,697,700 of it, about $92 — the
+  cost is the extraction's writing, not its reading. The largest single document was 270 chunks and
+  $26.55; the six short ones were under $0.32 each.
+- **Decision:** the Message Batches path is not built. Its saving is $48.72 once, on an import that
+  is already done; what is imported from now on is one document at a time, where a batch saves cents
+  to a few dollars and adds a 24-hour wait. Row 4 of `03` §12 leaves the register.
+- **Decision:** extraction effort stays `high`. Lowering it is the only lever on the output tokens
+  that are the cost, and it would trade the quality every render is built from for a saving of the
+  same order as the batch path's.
+- **State at close:** every document `ready`, no open candidate, every fact accepted by the importer
+  (none left on `To re-grade`), flags advisory as decided 2026-10-08. `npm run check:attribution`
+  against the accepted proposal of all five renders: clean, 0 findings of every kind.
+  `npm run measure` on the English résumé: 15 bullets, mean 215 characters, 47% carrying a number;
+  on the 職務経歴書: 18 bullets, mean 89 characters, 72% carrying a number.
+- **Decision:** the 履歴書's motivation cell tells its through-line from the current work, with an
+  earlier career in another field as a clause near the end — the 職務経歴書's 経歴要約 rule of
+  2026-12-11, for the same reason: 職歴 above it ends on the current work. A regenerated draft opened
+  on the earlier field and was dismissed. Held by `tests/career-story.test.ts`.
+- **Revisit if:** a future import is again many documents at once, or the monthly model spend for
+  imports becomes worth a 24-hour wait.
