@@ -8712,3 +8712,39 @@ part of this.
   refusal) and `tests/shokumu-layout.test.ts` (the 事業内容 row from the confirmed line, the
   warnings).
 - **Revisit if:** a client's name is also an ordinary word, so the check refuses good documents.
+
+### [2026-12-12] Wrangler moves to 4.173.1, and its log is kept when the browser suite fails
+
+- **Context:** the `ci` job's browser smoke test failed at random on PRs #193, #194 and #195. In
+  the middle of a spec, `wrangler dev` printed the telemetry notice, then `✘ [ERROR]` with no
+  message, and exited. Every later spec failed with `ECONNREFUSED` on 8788. A re-run of the job
+  passed every time, and so did the `push` run of the same commit. The failures had nothing to do
+  with the code each PR changed.
+- **Cause:** a bug in Wrangler 4.124.0, which we pinned. When the dev proxy's request to the
+  Worker fails, the proxy sends the failure to Wrangler as a plain object. Wrangler wraps it in
+  `new Error()` with no message, which is the empty `✘ [ERROR]`, and treats it as a fatal dev-server
+  error. So one dropped request stops the server. Wrangler 4.129.1
+  (cloudflare/workers-sdk#15252) describes the same failure, a request that arrives just as an
+  idle internal connection closes, and fixes it. GET and HEAD are retried. Any other failed
+  request now fails on its own, logged with its method and URL, and the server keeps running.
+  No crash was reproduced locally, so this cause comes from comparing the two Wrangler versions'
+  source and changelog, not from a captured log.
+- **Decision:** `wrangler` goes from `^4.124.0` to `^4.173.1`, the newest release, rather than
+  the minimum 4.129.1, because Wrangler's own crash message suggests the newest. This changes
+  `wrangler dev`, the browser suite and `deploy`. It does not change the vitest pool:
+  `@cloudflare/vitest-pool-workers` 0.22.0 pins Wrangler 4.124.0 and Miniflare for itself.
+- **Decision:** `@cloudflare/workers-types` stays at 5.20260819.1 at the top of the tree. Wrangler
+  4.173.1 depends on 5.20261208.1, and npm hoisted that version over ours. The type check then
+  fails in `tests/import-cost.test.ts` on the `bytea` column's insert type. The lockfile now nests
+  Wrangler's copy under Wrangler. Moving the project's types forward is a separate change.
+- **Decision:** the browser step sets `WRANGLER_LOG_PATH` to `$RUNNER_TEMP/wrangler-logs`, and
+  the failure artifact includes that folder next to the Playwright report. The console shows a
+  Wrangler crash as one line, and the stack and debug lines are only in the log file. If the
+  server stops again, the artifact holds them, and nobody has to reproduce a failure that a
+  re-run clears. The log holds the e2e placeholders from `tests/e2e/env.ts` and no real
+  credential.
+- **Verified:** locally with 4.173.1: type check, lint, build, `wrangler deploy --dry-run`, the
+  vitest suite, and the Playwright suite against `track_record_e2e`, plus a Wrangler log written
+  under a `WRANGLER_LOG_PATH` folder.
+- **Revisit if:** the server stops again in CI. Read `wrangler-logs/` in the artifact before
+  re-running anything.

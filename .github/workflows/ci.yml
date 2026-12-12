@@ -74,8 +74,14 @@ jobs:
       # stack from `db:up` (its own track_record_e2e database) and no secret.
       - name: Install the browser
         run: npx playwright install --with-deps chromium
+      # The console prints a Wrangler crash as a bare `✘ [ERROR]`; the stack and
+      # the debug lines are only in its log file, so the log goes somewhere the
+      # upload below can find it (docs/06, 2026-12-12). It holds the e2e
+      # placeholders from tests/e2e/env.ts and nothing else secret.
       - name: Browser smoke test
         run: npx playwright test
+        env:
+          WRANGLER_LOG_PATH: ${{ runner.temp }}/wrangler-logs
       - name: Upload the Playwright report on failure
         if: failure()
         uses: actions/upload-artifact@v4
@@ -84,6 +90,7 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            ${{ runner.temp }}/wrangler-logs/
           retention-days: 7
       - name: Bundle the Worker
         run: npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker"
