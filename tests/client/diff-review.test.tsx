@@ -168,6 +168,36 @@ describe("a pending proposal", () => {
     expect(api.writes()).toEqual([`POST /api/proposals/${PROPOSAL}/dismiss`]);
   });
 
+  // Issue #218: Home is not mounted while a proposal is open, so a decision
+  // that only invalidated its reads left Home's first paint on the list from
+  // before it ("A new version of … is being written" for one just dismissed).
+  it.each([
+    ["Keep current version", "dismiss", dismissed],
+    ["Accept proposed version", "accept", accepted],
+  ] as const)("reads the documents again before leaving when %s is pressed", async (button, decision, answer) => {
+    let where = "home";
+    const renderReads: string[] = [];
+    const stale = { items: [{ ref: "english_resume", status: "proposal_generating" }] };
+    const { queryClient, user, pathname } = open(proposal(), {
+      [`POST /api/proposals/${PROPOSAL}/${decision}`]: answer,
+      "GET /api/renders": () => {
+        renderReads.push(where);
+        return where === "home" ? stale : { items: [] };
+      },
+    });
+    // The list Home last read, as Home reads it: the document still being written.
+    await queryClient.fetchQuery({ queryKey: ["renders"], queryFn: () => fetch("/api/renders").then((r) => r.json()) });
+    await screen.findByRole("button", { name: button });
+    where = pathname();
+
+    await user.click(screen.getByRole("button", { name: button }));
+    await waitFor(() => expect(pathname()).toBe("/"));
+
+    // Read while still on the proposal, so Home opens on the answer.
+    expect(renderReads.slice(0, 2)).toEqual(["home", `/proposals/${PROPOSAL}`]);
+    expect(queryClient.getQueryData(["renders"])).toEqual({ items: [] });
+  });
+
   it.each([
     ["Accept proposed version", "accept"],
     ["Keep current version", "dismiss"],

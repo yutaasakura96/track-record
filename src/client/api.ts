@@ -10,6 +10,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseQueryOptions,
 } from "@tanstack/react-query";
 import { useState } from "react";
@@ -1865,12 +1866,12 @@ export function useDecideProposal(proposalId: string) {
   const accept = useMutation({
     mutationFn: () =>
       api<{ newVersionNo: number }>(`/api/proposals/${proposalId}/accept`, { method: "POST" }),
-    onSuccess: after,
+    onSuccess: () => afterDecision(queryClient, proposalId),
     onError: after,
   });
   const dismiss = useMutation({
     mutationFn: () => api<{ status: string }>(`/api/proposals/${proposalId}/dismiss`, { method: "POST" }),
-    onSuccess: after,
+    onSuccess: () => afterDecision(queryClient, proposalId),
     onError: after,
   });
   return { accept, dismiss };
@@ -1933,6 +1934,23 @@ export function useEditVersion(ref: string) {
 }
 
 /**
+ * What a decided proposal leaves Home to show, read before the screen leaves
+ * (issue #218). Home is not mounted while a proposal is open, so an
+ * invalidation only marks its reads stale, and its first paint after the
+ * decision used the list from before it: "A new version of … is being written"
+ * for a proposal just dismissed. Refetching every render and overview read,
+ * mounted or not, and waiting for it, means the screen the author lands on
+ * already says what they did. A read that fails is left to Home's own retry.
+ */
+export async function afterDecision(queryClient: QueryClient, proposalId: string): Promise<void> {
+  void queryClient.invalidateQueries({ queryKey: keys.proposal(proposalId) });
+  await Promise.allSettled([
+    queryClient.refetchQueries({ queryKey: keys.renders, type: "all" }),
+    queryClient.refetchQueries({ queryKey: keys.overview, type: "all" }),
+  ]);
+}
+
+/**
  * A draft edited by hand: the proposal is accepted as generated and the edit is
  * saved on top of it, in one request. Everything a decision or an edit
  * refreshes is refreshed.
@@ -1942,11 +1960,9 @@ export function useEditDraft(proposalId: string, ref: string) {
   return useMutation({
     mutationFn: (content: RenderContent) =>
       api<DraftEditResult>(`/api/proposals/${proposalId}/edit`, { method: "POST", ...json({ content }) }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.proposal(proposalId) });
+    onSuccess: async () => {
       void queryClient.invalidateQueries({ queryKey: keys.versions(ref) });
-      void queryClient.invalidateQueries({ queryKey: keys.renders });
-      void queryClient.invalidateQueries({ queryKey: keys.overview });
+      await afterDecision(queryClient, proposalId);
     },
   });
 }
