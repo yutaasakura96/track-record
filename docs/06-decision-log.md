@@ -8819,7 +8819,8 @@ part of this.
   PDF, with no row split and every table aligned. The Japanese story is sixteen pages in Word.
 - **The gap warning** fires on generation as it should, and on this record names only the missing
   志望動機, which the main 履歴書 deliberately leaves to the author.
-- **Word-level diffs** are read on the rewrites below, in Diff Review, before they are accepted.
+- **Word-level diffs** were not re-read in Diff Review this time: no proposal was generated, so nothing
+  went through the diff gate. They stay covered by `tests/` and the 2026-10-18 entry.
 - **Register — two defects, both now rules:**
   - About 85 of the story's 420 sentences end 〜ています, many of them narrating work that ended
     (「在籍しています」「この会社を離れています」), and the 職務経歴書's summary says a previous job
@@ -8828,6 +8829,12 @@ part of this.
   - The story still carries port numbers, command switches, system procedure names and backup
     windows, because the 2026-12-11 rule named only a system the author "inherited or reproduced".
     Both story registers now extend it to any system, keeping a figure that is an outcome.
-- **Decision:** the 職務経歴書 and the Japanese story are rewritten through the Track Record connector
-  after the release, never through the app's Generate, which bills the API.
+- **Decision:** the accepted documents were corrected by hand edit (`POST /api/renders/:ref/versions`),
+  which appends a version and costs nothing: the 職務経歴書 became v5 (the summary's past job in the
+  past tense; one bullet ending in plain form put back to 体言止め), and the Japanese story became v4
+  (77 sentences about ended work moved from 〜ています to 〜ました, eight about the present kept).
+  The story's command, port and system-name detail went the same way, as v5 and v6: 30 sentences
+  rewritten to say what the work established, and three settings dropped from its figures table,
+  with every outcome figure kept. Every version is clean on `npm run check:attribution`. A full
+  rewrite goes through the Track Record connector, never the app's Generate, which bills the API.
 - **Verified:** `tests/career-story.test.ts`.
