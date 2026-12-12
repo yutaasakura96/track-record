@@ -1722,6 +1722,17 @@ export interface Connection {
   lastUsedAt: string | null;
 }
 
+/** The month's model calls the app made with its own key, by kind (issue #220). */
+export interface MonthUsage {
+  month: string;
+  kinds: { kind: "import" | "document" | "sort" | "explain" | "read_posting" | "capture"; calls: number; dollars: number }[];
+  calls: number;
+  dollars: number;
+  ratesReadOn: string;
+}
+
+export const useUsage = () => useQuery({ queryKey: ["usage"] as const, queryFn: () => api<MonthUsage>("/api/usage") });
+
 export const useConnections = () =>
   useQuery({
     queryKey: keys.connections,

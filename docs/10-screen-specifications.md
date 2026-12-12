@@ -2336,6 +2336,16 @@ alone, 600 × 800 as a JPEG; `Cancel` (bare) sends nothing. A framed part under 
 refused before anything is sent, as is a file the browser cannot open; the server's refusal (type,
 3:4, size) shows under the panel in `removed`, and the crop stays.
 
+## Account's This month's model use · #220
+
+Under Connected apps, a panel `This month's model use`: `What this app's own buttons (Import, Generate,
+Read it, Explain this) have used of its API credits this month. Writing in Claude is paid on your own
+plan and is not counted here.` Then one row per kind with calls (`Reading imported documents`,
+`Writing documents`, `Sorting facts`, `Explaining flags`, `Reading job postings`, `Quick capture`),
+its call count and its estimated dollars; a total line `About $N.NN in N calls, YYYY-MM.`; and
+`An estimate at the prices read on <date>. The Anthropic Console has the bill.` With none:
+`No model calls this month.`
+
 ## Connected apps · decision log 2026-11-21, moved to Account by #215
 
 A panel `Connected apps` on Account (it stood under the profile form until #215):

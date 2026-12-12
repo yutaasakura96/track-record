@@ -10,6 +10,7 @@ import { useState } from "react";
 import { failureText, useProfile, useSession, useSignOut } from "../api";
 import { ConnectedApps } from "../components/connected-apps";
 import { FlashLine } from "../components/flash-line";
+import { UsagePanel } from "../components/usage-panel";
 import { ScreenIntro } from "../components/screen-intro";
 import { Sidebar } from "../components/sidebar";
 import { Button, Panel } from "../components/ui";
@@ -103,6 +104,8 @@ export function AccountScreen() {
             </Panel>
 
             <ConnectedApps />
+
+            <UsagePanel />
           </div>
         </div>
       </div>

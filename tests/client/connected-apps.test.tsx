@@ -86,6 +86,39 @@ describe("connected apps on Account", () => {
   });
 });
 
+const NO_USAGE = { month: "2026-12", kinds: [], calls: 0, dollars: 0, ratesReadOn: "2026-10-16" };
+
+// Issue #220: what the app's own buttons have cost this month.
+describe("this month's model use on Account", () => {
+  it("lists the month's calls by kind with their estimated cost", async () => {
+    mount("/account", {
+      "GET /api/profile": PROFILE,
+      "GET /api/connections": { items: [] },
+      "GET /api/usage": {
+        month: "2026-12",
+        kinds: [
+          { kind: "import", calls: 12, dollars: 1.84 },
+          { kind: "read_posting", calls: 1, dollars: 0.02 },
+        ],
+        calls: 13,
+        dollars: 1.86,
+        ratesReadOn: "2026-10-16",
+      },
+    });
+    const usage = within((await screen.findByRole("heading", { name: "This month's model use" })).closest("section")!);
+    expect(await usage.findByText("Reading imported documents")).toBeTruthy();
+    expect(usage.getByText("12 calls")).toBeTruthy();
+    expect(usage.getByText("$1.84")).toBeTruthy();
+    expect(usage.getByText("About $1.86 in 13 calls, 2026-12.")).toBeTruthy();
+    expect(usage.getByText(/Writing in Claude is paid on your own plan and is not counted here/)).toBeTruthy();
+  });
+
+  it("says so when there were none", async () => {
+    mount("/account", { "GET /api/profile": PROFILE, "GET /api/connections": { items: [] }, "GET /api/usage": NO_USAGE });
+    expect(await screen.findByText("No model calls this month.")).toBeTruthy();
+  });
+});
+
 // Issue #215: the app had no way to sign out.
 describe("signing out on Account", () => {
   const loaded: string[] = [];
@@ -96,7 +129,12 @@ describe("signing out on Account", () => {
   });
   const open = (routes = {}) => {
     afterSignOut.load = (path) => void loaded.push(path);
-    return mount("/account", { "GET /api/profile": PROFILE, "GET /api/connections": { items: [] }, ...routes });
+    return mount("/account", {
+      "GET /api/profile": PROFILE,
+      "GET /api/connections": { items: [] },
+      "GET /api/usage": NO_USAGE,
+      ...routes,
+    });
   };
 
   it("is reached from the sidebar's name", async () => {

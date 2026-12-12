@@ -8920,3 +8920,20 @@ part of this.
   Desktop link is offered and the prompt is there to copy.
 - **Verified:** `tests/client/open-in-claude.test.tsx`, `tests/client/connected-apps.test.tsx`,
   `tests/client/overview.test.tsx`, and on the verify instance.
+
+### [2026-12-12] Every model call the app makes is counted, and Account shows the month
+
+- **Context:** #220, decided after #208. Generation can go through Claude on the author's plan, but
+  import extraction, the in-app Generate and the Read it and Explain this buttons still bill the
+  deployment's key, and nothing in the app said how much. Tokens were stored for imports, proposals
+  and flag explanations only; reading a posting, Quick capture and sorting only logged theirs.
+- **Decision:** `metered()` wraps the model seam where it is made (each request in `app.ts`, both
+  workflows) and writes one `model_calls` row per call. Its table is keyed by `ModelSeam`'s own
+  function names, so a new function does not compile until it says how it is counted; a call waits
+  for its row before it resolves, so a Worker never ends with it unwritten, and a failed write never
+  fails the call. `GET /api/usage` sums the month by kind at the `cost.ts` rates, and Account shows
+  it as an estimate, with the Anthropic Console named as the bill.
+- **Not done:** the per-button estimate before a call runs. A median per kind means little until
+  there are months of rows; the cost line beside the buttons (#208) says what they spend on.
+- **Verified:** `tests/usage.test.ts` (every seam function counted, failures swallowed, per user and
+  per month), `tests/client/connected-apps.test.tsx`.
