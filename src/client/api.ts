@@ -1355,6 +1355,35 @@ export function useCapturedFacts() {
   });
 }
 
+/** What a citation in an editor is labelled with (issue #211): the fact's words and what decides whether it may print. */
+export type FactLabel = Pick<Fact, "claim" | "provenance" | "disclosure" | "status">;
+
+/**
+ * Every fact in the record, by id, for naming the citations in the version and
+ * draft editors. One read of the whole listing, paged, rather than one per
+ * block: a document cites dozens to hundreds, and they overlap. Under
+ * `allFacts`, so a ruling anywhere refreshes the names.
+ */
+export function useFactLabels() {
+  return useQuery({
+    queryKey: [...keys.allFacts, "labels"] as const,
+    queryFn: async () => {
+      const labels = new Map<string, FactLabel>();
+      let cursor: string | null = null;
+      do {
+        const page: { items: Fact[]; nextCursor: string | null } = await api(
+          `/api/facts${cursor ? `?cursor=${cursor}` : ""}`,
+        );
+        for (const fact of page.items) {
+          labels.set(fact.id, { claim: fact.claim, provenance: fact.provenance, disclosure: fact.disclosure, status: fact.status });
+        }
+        cursor = page.nextCursor;
+      } while (cursor);
+      return labels;
+    },
+  });
+}
+
 /** One change to where an application stands. Each answers with the application as it is afterwards. */
 export type StandingChange =
   | { change: "set"; status: ApplicationStatus }

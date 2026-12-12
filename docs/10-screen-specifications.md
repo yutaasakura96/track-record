@@ -1062,7 +1062,7 @@ not appear in the document.`
 |---|---|
 | Text | Inline `contenteditable`, not a boxed input — the fact-claim control of `05-design-system.md` §7, at the render body size. Commits on blur |
 | Kind | A bullet shows its `•`; a paragraph shows nothing. The kind is not a control |
-| Citations | Below the text: each cited fact id in the mono IDENTIFIER role (`05` §2), each with a bare `×` labelled `Remove citation`. A block citing nothing shows nothing |
+| Citations | Below the text, folded (#211): a quiet toggle `Cites N facts` (`aria-expanded`), which opens a list of the facts cited, each **named by its claim** on one line (cut at 80 characters, the whole claim and the id in its tooltip), with a dim cue where the fact will not print or is reworded: `Private`, `Not confirmed`, `Rejected`, `Client unnamed`, or `Not in your record` for an id the record no longer holds, which reads `A fact no longer in your record`. Each has a bare `×` labelled `Remove citation: <claim>`. No fact id is shown as text. A block citing nothing shows nothing |
 | Controls (gutter) | `Move up` · `Move down` · `Delete`, all bare. Each is absent, not disabled, where it cannot apply — the first block has no `Move up` |
 
 **`Escape` inside a block's text abandons that block's uncommitted change** and restores the text
@@ -1697,16 +1697,17 @@ right **`Add a job`** (primary), to Screen 13.
 Header `Applications / Add a job`. Two steps on one screen. **Nothing is saved until `Save
 application`.**
 
-**Step 1, the text.** Intro: `Paste the job description. The company, the position and the key
-requirements are read out of it, and you check them before anything is saved.` `Next:` `paste the
-text of the posting below.` Panel `New application`:
+**Step 1, the text.** Intro: `Read it reads the company, the position and the key requirements out
+of a pasted job description, and you check them before anything is saved. Fill it in yourself skips
+the reading; the posting is then optional.` `Next:` `paste the text of the posting and press Read
+it, or fill the fields in yourself.` Panel `New application`:
 
 - `Job description`, a twelve-row text area, placeholder `Paste the posting here.` At most 20,000
   characters.
 - `Link to the posting, if you have one`, a URL field, placeholder `https://`. It is only stored;
   nothing is fetched from it.
 - `It is kept with this application and is never a source of facts about you.`, then `Cancel` (bare,
-  to Screen 12) and **`Read it`** (primary).
+  to Screen 12), `Fill it in yourself` (ghost) and **`Read it`** (primary).
 - While it is read, the two fields are read-only and the actions give way to a `role="status"`
   line with the working dot: `Reading the job description. This takes a few seconds.`
 
