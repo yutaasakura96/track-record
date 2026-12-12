@@ -23,14 +23,14 @@ const PLINTH: Project = {
   summaryJa: null,
   startedOn: null,
   endedOn: null,
-  clientIsNamed: false,
+  clientIsNamed: false, clientNames: null,
 };
 
 const employer = (id: string, nameLatin: string): Employer => ({
   id,
   nameJa: "株式会社テスト",
   nameLatin,
-  businessDescription: null,
+  businessDescription: null, businessLineJa: null,
   industryJa: null, city: null,
   capitalYen: null,
   headcount: null,

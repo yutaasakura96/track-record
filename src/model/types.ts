@@ -154,6 +154,8 @@ export interface RenderSpec {
     startedOn: string;
     endedOn: string | null;
     businessDescription: string | null;
+    /** 事業内容 as the 職務経歴書 prints it (issue #177). Set on the Japanese renders; absent elsewhere. */
+    businessLineJa?: string | null;
     /** 雇用形態. Printed beside the employer in every prompt; the 職務経歴書 writes it (issue #117). */
     employmentType: "full_time" | "contract" | "dispatch" | "part_time" | "independent";
     /**
@@ -272,6 +274,13 @@ export interface RenderSpec {
    * chosen (`docs/06`, 2026-09-13).
    */
   curatedSkills: { name: string; nameJa: string | null; skills: string[] }[] | null;
+  /**
+   * Every spelling of every client the author has not cleared to be named,
+   * across all their projects (`src/render/client-names.ts`, issue #177). The
+   * prompt names them as never to be written, and a finished document that
+   * writes one is refused. Absent is none.
+   */
+  unnamedClients?: string[];
   /**
    * With nothing curated, the skills a render with a skills section may name:
    * the best-evidenced of what its facts and certifications name, each once

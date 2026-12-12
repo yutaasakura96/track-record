@@ -113,6 +113,7 @@ export const EMPLOYER_FIXTURE = {
   city: "Tokyo",
   industryJa: "運輸業",
   businessDescription: "中堅の国内向け物流事業者。",
+  businessLineJa: "中堅の国内向け物流事業者。",
   capitalYen: 50_000_000,
   headcount: 320,
   employmentType: "full_time" as const,

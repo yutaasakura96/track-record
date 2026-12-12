@@ -8678,3 +8678,37 @@ part of this.
   without tracing and on a phone, and the Japanese story's `.docx` opened in Word.
 - **Revisit if:** the author records a role change that was not a promotion. That needs a column
   on `roles` saying so, not a guess from titles.
+
+### [2026-12-12] 事業内容 is a line the author confirms, and an uncleared client name is refused in code
+
+- **Context:** the two code items #177 still had open. The laid-out 職務経歴書 printed
+  `business_description` as 事業内容, and some stored descriptions read as the author's duties or
+  as the company's own marketing. Restricted facts were generalised only because the prompt said
+  so, and the review found career stories naming clients the other documents generalised. Nothing
+  in the record held a client's name, so nothing could check for one.
+- **Decision:** `employers.business_line_ja` (migration 0043) is 事業内容 as the 職務経歴書 prints
+  it: one factual line of at most 80 characters, written by the author once. The laid-out
+  職務経歴書 prints it and nothing else. With none, it prints no 事業内容 row, and generation, the
+  proposal and `save_render` warn about each such employer. `business_description` stays as
+  context for the prompts and is no longer printed. A v1 version keeps what its model copied.
+  Falling back to the description was rejected: printing it was the defect.
+- **Decision:** `projects.client_names` (migration 0043) holds a client's name and its other
+  spellings, one per line. While the project's `client_is_named` is false, every such name is
+  listed in the prompt as never to be written, and a finished document that writes one is the
+  `client_named` defect. It is checked first, in either language, over headings and blocks, so a
+  generation is retried once and then refused, and `save_render` is refused, by the same
+  `settleContent`. A hand edit that writes one is refused with `422`. Matching folds case and
+  width; a Latin name must not run into another Latin letter or digit, so `Kai` is not found in
+  `Kaizen`, and a Japanese name matches anywhere. Every project's names count, including projects
+  left out of the document, since a fact can name the client of one.
+- **Decision:** an employer or project name that itself writes an uncleared client refuses
+  generation with `428` before the model call. The name is printed by code, so no retry could fix
+  it. The refusal names the kind of record, never the client.
+- **Decision:** the names are the author's to enter. The record held none before this, so the
+  check does nothing until they are filled in. Inferring client names from facts was rejected: a
+  guessed list would refuse good documents and miss real names.
+- **Verified:** `tests/client-names.test.ts` (which names count, matching), `tests/renders.test.ts`
+  (retry then refuse, the clean retry, a cleared client, the `428` on a project name, the edit
+  refusal) and `tests/shokumu-layout.test.ts` (the 事業内容 row from the confirmed line, the
+  warnings).
+- **Revisit if:** a client's name is also an ordinary word, so the check refuses good documents.

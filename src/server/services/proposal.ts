@@ -6,6 +6,7 @@
  * request. `docs/10-screen-specifications.md` calls a change with no explanation
  * a defect, which makes this the load-bearing half of the diff screen.
  */
+import { businessLineWarnings } from "~/render/shokumu";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { employers, facts, renderProposals, renderVersions, renders, sourceDocuments, sourceDocumentVersions } from "../db/schema";
@@ -104,6 +105,7 @@ export async function proposalResponse(
               : null,
           })
         : []),
+      ...(inputs ? businessLineWarnings(inputs.spec) : []),
       ...(RENDER_LANGUAGE[kind] === "ja" && inputs ? japaneseAdvisories(content, inputs.spec) : []),
     ],
     /**

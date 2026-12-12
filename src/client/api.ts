@@ -235,6 +235,8 @@ export interface Employer {
   industryJa: string | null;
   city: string | null;
   businessDescription: string | null;
+  /** 事業内容 as the 職務経歴書 prints it. */
+  businessLineJa: string | null;
   capitalYen: number | null;
   headcount: number | null;
   employmentType: "full_time" | "contract" | "dispatch" | "part_time" | "independent";
@@ -264,6 +266,8 @@ export interface Project {
   startedOn: string | null;
   endedOn: string | null;
   clientIsNamed: boolean;
+  /** The client's name and other spellings, one per line; refused in any document while `clientIsNamed` is off. */
+  clientNames: string | null;
 }
 
 export interface Education {
