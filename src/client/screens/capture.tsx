@@ -42,6 +42,7 @@ import { CONTROL, PhoneFrame } from "../components/application-chrome";
 import { FlagLine } from "../components/flags";
 import { ScreenIntro } from "../components/screen-intro";
 import { Button, Mono, Panel, Select } from "../components/ui";
+import { statusLine } from "../components/fact-words";
 import { useFlashStore } from "../stores/flash";
 import { ClaimEditor, WhoControl, WorthControl } from "./fact-review";
 import { CAPTURE_TEXT_MAX, CAPTURED_CLAIMS_MAX, CLAIM_MAX } from "~/shared/capture";
@@ -278,7 +279,10 @@ export function CaptureScreen() {
                 </p>
               ) : (
                 <div className="flex flex-wrap items-center gap-8">
-                  <span className="flex-1 text-smaller text-text-muted">Nothing is saved until you save it.</span>
+                  <span className="flex-1 text-smaller text-text-muted">
+                    Nothing is saved until you save it. Read it uses this app&apos;s API credits; in Claude, the Track
+                    Record tools capture it on your own plan.
+                  </span>
                   <Button
                     type="button"
                     variant="bare"
@@ -346,7 +350,7 @@ export function CaptureScreen() {
               ) : null}
               <div className="flex flex-wrap items-center gap-8">
                 <span className="flex-1 min-w-0 text-smaller text-text-muted">
-                  Saved into your record as Attested, by you. You can change or reject each one below afterwards.
+                  Saved into your record as stated by you, and in your documents. You can change or reject each one below afterwards.
                 </span>
                 <Button type="button" variant="bare" onClick={() => setDraft(EMPTY)}>
                   Discard
@@ -531,9 +535,7 @@ function CapturedCard({ fact, opened }: { fact: Fact; opened: boolean }) {
     >
       <p className={`text-claim ${rejected ? "text-text-dim line-through" : "text-text-strong"}`}>{fact.claim}</p>
       <div className="mt-8 flex flex-wrap items-center gap-x-10 gap-y-4">
-        <Mono className="text-text-faint">
-          {fact.status} · {fact.provenance} · {fact.disclosure}
-        </Mono>
+        <span className="text-smaller text-text-faint">{statusLine(fact)}</span>
         {fact.month ? <Mono className="text-text-faint">{fact.month}</Mono> : null}
         {where ? <span className="min-w-0 text-smaller text-text-muted break-words">{where}</span> : null}
         {rejected ? (

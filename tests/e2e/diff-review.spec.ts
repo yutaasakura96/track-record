@@ -100,13 +100,15 @@ test("first proposal previews the document; regeneration shows a heading change"
     return (await response.json()).generationStatus;
   }).toBe("ready");
   await page.goto(`/proposals/${proposalId}`);
+  // A regeneration opens on the proposed document; the changes are one press away (#213).
+  await page.getByRole("button", { name: /^Compare with v/ }).click();
   await expect(page.getByText("Planner", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("Optimizer", { exact: true }).first()).toBeVisible();
   await page.getByText("Optimizer", { exact: true }).first().click();
   await expect(page.getByText(/Heading rewritten/)).toBeVisible();
   await screenshot(page, "heading-change-review.png");
   await page.getByText(reworded).last().click();
-  await expect(page.getByText("Restricted, so check the wording names no client or system")).toBeVisible();
+  await expect(page.getByText(/for employers with the client unnamed: check the wording names no client or internal system/)).toBeVisible();
   await screenshot(page, "restricted-rationale-review.png");
 
   const profileResponse = await context.request.get("/api/profile");

@@ -167,7 +167,7 @@ describe("the page", () => {
     await notice();
     const line = screen.getByText(/Every download reads them again/).closest("p")!;
     expect(line.textContent).toContain("Your name and contact details come from your Profile");
-    expect(line.textContent).toContain("each job's employer, title and dates from your Career timeline");
+    expect(line.textContent).toContain("each job's employer, title and dates from your Record");
   });
 
   it("reads an earlier version by id, without Edit or a new version, and leads to the current one", async () => {

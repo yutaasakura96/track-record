@@ -14,13 +14,14 @@ the other to Japanese. It can be downloaded as Markdown.
 
 ## How to get to it (user POV)
 
-- The navigation link "Career record".
+- "Read it as one document" in the Record's header, or "Open" on Home's career record card. The
+  sidebar has no row of its own for it since #212; "Record" is active on it.
 
 ## Driving it with npm run verify
 
 Preconditions: baseline (`up --seed demo`).
 
-- **View.** `npm run verify -- drive /master`. The ARIA snapshot has heading "Career record", a
+- **View.** `npm run verify -- drive /master`. The ARIA snapshot has heading "Record, as one document", a
   tablist "Career record language" with "English" selected, and a tabpanel "English".
 - **Language.** A journey clicks the tab "日本語". It passes when that tab has `aria-selected="true"`
   and a tabpanel "日本語" is visible. Proven 2026-12-12.

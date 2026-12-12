@@ -254,9 +254,10 @@ export function registerRenderRoutes(app: Hono<AppEnv>) {
       explain,
       employers: await diffEmployers(db, user.id),
     });
-    // A first version has nothing to be a diff against, so the screen shows the
-    // document itself. Sent only then: every other review reads the changes.
-    if (current) return c.json({ ...diff, preview: null });
+    // The proposed document itself, with the changes (#213). A first version
+    // has nothing to be a diff against; every other review now opens on the
+    // document too, with the side-by-side diff one press away, because a whole
+    // regeneration read as a line diff is mostly "no matching line".
     const kind = render.kind as RenderKind;
     const today = tokyoToday();
     const page = kind === "rirekisho"

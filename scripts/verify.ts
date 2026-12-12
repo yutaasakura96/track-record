@@ -3,7 +3,7 @@
  * The `verify-track-record` skill (`.claude/skills/verify-track-record/`) is the
  * guide; this is the part that never needs judgment.
  *
- *   npm run verify -- up [--seed demo] [--keep] [--no-build]
+ *   npm run verify -- up [--seed demo [--seed-date 2026-06-20]] [--keep] [--no-build]
  *   npm run verify -- doctor
  *   npm run verify -- drive <path> [--label before|after|…] [--script <journey.ts>] [--viewport 1440x900]
  *   npm run verify -- down
@@ -49,6 +49,9 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     seed: { type: "string" },
+    // Pins the seed's "today". Left out, the seed is dated from the real today,
+    // so ages read as the fixture means them against the Worker's real clock.
+    "seed-date": { type: "string" },
     keep: { type: "boolean", default: false },
     "no-build": { type: "boolean", default: false },
     label: { type: "string", default: "shot" },
@@ -157,7 +160,8 @@ async function up() {
   writeFileSync(SESSION_FILE, `${JSON.stringify(storageState(cookies, VERIFY_ORIGIN), null, 2)}\n`, { mode: 0o600 });
   console.log(`verify: signed in as ${VERIFY_IDENTITY.email}`);
 
-  if (values.seed === "demo") await seedDemoRecord(VERIFY_DATABASE_URL, VERIFY_IDENTITY.email);
+  if (values["seed-date"] && values.seed !== "demo") fail("--seed-date only means something with --seed demo.");
+  if (values.seed === "demo") await seedDemoRecord(VERIFY_DATABASE_URL, VERIFY_IDENTITY.email, seedToday(values["seed-date"]));
   else if (values.seed) fail(`unknown seed "${values.seed}"; the only one is "demo".`);
 
   if (!values["no-build"]) {
@@ -198,7 +202,21 @@ async function up() {
   console.log(`verify: ready at ${VERIFY_ORIGIN} in ${Math.round((Date.now() - started) / 1000)}s (pid ${worker.pid})`);
 }
 
-async function seedDemoRecord(databaseUrl: string, email: string) {
+/**
+ * The seed's "today". Left out, it is the real one: the Worker and the browser
+ * count "gone quiet" and "last change" against the real clock, so a seed pinned
+ * to another day makes every age wrong by the gap (issue #219). The e2e seed
+ * pins 2026-06-20 for assertions that need a fixed day; pass that here to match.
+ */
+function seedToday(value: string | undefined): Date | null {
+  if (value === undefined) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) fail(`--seed-date takes a day as YYYY-MM-DD, not "${value}".`);
+  const day = new Date(`${value}T12:00:00+09:00`);
+  if (Number.isNaN(day.getTime())) fail(`--seed-date "${value}" is not a real day.`);
+  return day;
+}
+
+async function seedDemoRecord(databaseUrl: string, email: string, today: Date | null) {
   const { eq } = await import("drizzle-orm");
   const { createDb } = await import("~/server/db/client");
   const { users } = await import("~/server/db/schema");
@@ -206,16 +224,22 @@ async function seedDemoRecord(databaseUrl: string, email: string) {
   const db = createDb(databaseUrl);
   const [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
   if (!user) fail("the verify user was not created, so there is nothing to seed.");
-  console.log("verify: seeding the invented demo record (takes a few minutes)…");
-  // The same fixed "today" the e2e seed uses, so dates and ages render the same.
+  console.log(
+    `verify: seeding the invented demo record, dated from ${today ? today.toISOString().slice(0, 10) : "today"} (takes a few minutes)…`,
+  );
+  if (!today) {
+    await seedDemo(databaseUrl, user.id);
+    console.log("verify: demo record seeded");
+    return;
+  }
   const RealDate = Date;
-  const today = new RealDate("2026-06-20T12:00:00+09:00");
+  const pinned = today.getTime();
   class SeedDate extends RealDate {
     constructor(...args: ConstructorParameters<DateConstructor>) {
-      super(args.length ? args[0] : today.getTime());
+      super(args.length ? args[0] : pinned);
     }
     static override now() {
-      return today.getTime();
+      return pinned;
     }
   }
   globalThis.Date = SeedDate as DateConstructor;

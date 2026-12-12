@@ -10,6 +10,12 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import type { Employer, Fact, ImportStatus } from "~/client/api";
 import { mount, Refusal, toneOf, type Routes } from "./harness";
 
+/** The finish button in the header or at the foot of the rail: one action, one label (issue #217). */
+const finishIn = (where: "header" | "rail") =>
+  within(screen.getByRole(where === "header" ? "banner" : "complementary")).getByRole("button", {
+    name: /^(Done|Finish later)$/,
+  });
+
 const IMPORT = "imp-test-1";
 const DOCUMENT = "doc-test-1";
 
@@ -409,8 +415,10 @@ describe("the guide to this screen", () => {
     const guide = screen.getByRole("region", { name: "How to review" });
     expect(within(guide).getByText("Facts are accepted into your record as they are found. You do not have to open them.")).toBeTruthy();
     expect(within(guide).getByText("A flagged fact says why. Press Explain this for more, in plain words.")).toBeTruthy();
-    expect(within(guide).getByText("Worth")).toBeTruthy();
-    expect(guide.textContent).toContain("Generated: not stated in the passage.");
+    expect(within(guide).getByText("Is it stated in the source?")).toBeTruthy();
+    expect(guide.textContent).toContain("No, it was inferred: the importer read it between the lines.");
+    // Plain words only (#214): the enum names are for code and docs.
+    for (const term of ["Measured", "Attested", "Generated", "Restricted", "promote"]) expect(guide.textContent).not.toContain(term);
     expect(screen.getByText("4 facts left to review.")).toBeTruthy();
   });
 
@@ -432,7 +440,7 @@ describe("the guide to this screen", () => {
     open(CANDIDATES.map((f) => ({ ...f, status: "accepted" as const })));
     await card("f-measured");
 
-    expect(screen.getByText("everything here is reviewed. Press Finish review.")).toBeTruthy();
+    expect(screen.getByText("everything here is reviewed. Press Done.")).toBeTruthy();
   });
 });
 
@@ -478,7 +486,7 @@ describe("a candidate card", () => {
     });
     const generated = await card("f-generated");
 
-    expect(within(generated).getByText("Draft · not usable")).toBeTruthy();
+    expect(within(generated).getByText("Not confirmed · kept out")).toBeTruthy();
     const accept = within(generated).getByRole("button", { name: "Accept" });
     expect((accept as HTMLButtonElement).disabled).toBe(false);
     await user.click(accept);
@@ -535,8 +543,8 @@ describe("a candidate card", () => {
     });
     const attested = await card("f-attested");
 
-    await user.click(within(attested).getByRole("radio", { name: "Measured" }));
-    await user.click(within(attested).getByRole("radio", { name: "Private" }));
+    await user.click(within(attested).getByRole("radio", { name: "Yes, with a number" }));
+    await user.click(within(attested).getByRole("radio", { name: "Only me" }));
     const picker = await within(attested).findByRole("combobox", { name: "Employer" });
     await user.selectOptions(picker, "emp-test-1");
 
@@ -567,7 +575,7 @@ describe("a candidate card", () => {
     });
     const attested = await card("f-attested");
 
-    await user.click(within(attested).getByRole("radio", { name: "Measured" }));
+    await user.click(within(attested).getByRole("radio", { name: "Yes, with a number" }));
 
     expect((await within(attested).findByRole("alert")).textContent).toBe("That claim is too long to save.");
     expect(toneOf(within(attested).getByRole("alert"))).toBe("removed");
@@ -584,7 +592,7 @@ describe("a candidate card", () => {
     });
     const attested = await card("f-attested");
 
-    await user.click(within(attested).getByRole("radio", { name: "Measured" }));
+    await user.click(within(attested).getByRole("radio", { name: "Yes, with a number" }));
 
     expect((await within(attested).findByRole("alert")).textContent).toBe(
       "The server could not be reached. Try again.",
@@ -625,7 +633,7 @@ describe("a candidate card", () => {
 
     await user.click(within(attested).getByRole("button", { name: "Accept" }));
     await within(attested).findByRole("alert");
-    await user.click(within(attested).getByRole("radio", { name: "Measured" }));
+    await user.click(within(attested).getByRole("radio", { name: "Yes, with a number" }));
 
     await waitFor(() => expect(within(attested).queryByRole("alert")).toBeNull());
   });
@@ -644,20 +652,27 @@ describe("the rail", () => {
     open(RESOLVED);
     await card("f-open");
 
-    expect(screen.getByText("1 shareable")).toBeTruthy();
+    expect(screen.getByText("1 in your documents")).toBeTruthy();
     expect(screen.getByText("1 private")).toBeTruthy();
-    expect(screen.getByText("1 need promotion")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add 3 facts to record" })).toBeTruthy();
+    expect(screen.getByText("1 kept out until you confirm them")).toBeTruthy();
+    expect(finishIn("header").textContent).toBe("Finish later");
     expect(screen.getByText("4 of 5 reviewed")).toBeTruthy();
   });
 
-  it("will not finish with nothing accepted, and says why", async () => {
-    open(CANDIDATES);
+  // Issue #217: one action, so one label on both buttons, whatever the state.
+  it.each([
+    ["facts still open", () => CANDIDATES, "Finish later"],
+    ["some open, some resolved", () => RESOLVED, "Finish later"],
+    ["everything resolved", () => CANDIDATES.map((f) => ({ ...f, status: "accepted" as const })), "Done"],
+    ["everything rejected", () => CANDIDATES.map((f) => ({ ...f, status: "rejected" as const })), "Done"],
+  ])("labels both finish buttons the same with %s", async (_case, facts, label) => {
+    open(facts());
     await card("f-measured");
 
-    const finish = screen.getByRole("button", { name: "Nothing accepted yet" }) as HTMLButtonElement;
-    expect(finish.disabled).toBe(true);
-    expect(finish.title).toBe("Nothing accepted yet");
+    expect(finishIn("header").textContent).toBe(label);
+    expect(finishIn("rail").textContent).toBe(label);
+    expect((finishIn("rail") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText(/facts to record|Nothing accepted yet|Finish review/)).toBeNull();
   });
 
   it("filters to facts to review and to reviewed ones, with counts that match the cards", async () => {
@@ -703,21 +718,21 @@ describe("the rail", () => {
     });
     await card("f-open");
 
-    await user.click(screen.getByRole("button", { name: "Add 3 facts to record" }));
+    await user.click(finishIn("rail"));
 
     await waitFor(() => expect(pathname()).toBe("/"));
     expect(api.writes()).toEqual([`POST /api/imports/${IMPORT}/finish`]);
   });
 
-  it.each(["Add 3 facts to record", "Finish review"])(
-    "says so beside %s when finishing is refused, and stays",
+  it.each(["rail", "header"] as const)(
+    "says so beside the %s button when finishing is refused, and stays",
     async (button) => {
       const { api, user, pathname } = open(RESOLVED, {
         routes: { [`POST /api/imports/${IMPORT}/finish`]: new Refusal(409, "conflict", "This import is still running.") },
       });
       await card("f-open");
 
-      const pressed = screen.getByRole("button", { name: button });
+      const pressed = finishIn(button);
       await user.click(pressed);
 
       const alert = await screen.findByRole("alert");
@@ -732,9 +747,9 @@ describe("the rail", () => {
   );
 
   it.each([
-    ["Add 3 facts to record", "Finish review"],
-    ["Finish review", "Add 3 facts to record"],
-  ])("keeps one refusal: pressing %s and then %s says only the second reason, beside it", async (first, second) => {
+    ["rail", "header"],
+    ["header", "rail"],
+  ] as const)("keeps one refusal: pressing the %s button and then the %s one says only the second reason, beside it", async (first, second) => {
     const reasons = ["This import is still running.", "This import is already finished."];
     let call = 0;
     const { api, user } = open(RESOLVED, {
@@ -744,10 +759,10 @@ describe("the rail", () => {
     });
     await card("f-open");
 
-    await user.click(screen.getByRole("button", { name: first }));
+    await user.click(finishIn(first));
     expect((await screen.findByRole("alert")).textContent).toBe(reasons[0]);
 
-    const pressed = screen.getByRole("button", { name: second });
+    const pressed = finishIn(second);
     await user.click(pressed);
 
     await waitFor(() => expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([reasons[1]]));
@@ -802,7 +817,7 @@ describe("import states", () => {
 
     expect(await screen.findByText("This import stopped before it finished.")).toBeTruthy();
     expect(screen.getByText(/Retrying picks up at section 3; everything before it is kept\./)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Retry from section 3" }));
 
     await waitFor(() => expect(api.writes()).toEqual([`POST /api/imports/${IMPORT}/retry`]));
   });
@@ -824,7 +839,33 @@ describe("import states", () => {
       await screen.findByText(/this import stopped before it finished\. Press Retry to read the rest\./),
     ).toBeTruthy();
     expect(screen.queryByText(/nothing was found to review/)).toBeNull();
-    expect(screen.queryByText(/Press Finish review/)).toBeNull();
+    expect(screen.queryByText(/Press Done/)).toBeNull();
+  });
+
+  // Issue #216: extraction that ran to the end and found nothing is not an
+  // interruption, and nothing on the screen may say there is a rest to read.
+  it("says nothing was found, once, when extraction found no facts", async () => {
+    const { api, user } = open([], {
+      status: {
+        status: "failed",
+        candidatesExtracted: 0,
+        error: { code: "no_facts_extracted", message: "Nothing in this document read as a fact." },
+        failedAtChunk: null,
+      },
+      routes: { [`POST /api/imports/${IMPORT}/retry`]: status({ status: "queued" }) },
+    });
+
+    expect(await screen.findByText("No facts could be extracted from this document.")).toBeTruthy();
+    expect(screen.getByText(/nothing was found in this document\. Press Read it again, or add what it describes with Quick capture\./)).toBeTruthy();
+    expect(screen.queryByText(/stopped before it finished/)).toBeNull();
+    expect(screen.queryByText(/read the rest/)).toBeNull();
+    // Nothing to finish: the rail has no button, the header goes back to Documents.
+    expect(within(screen.getByRole("complementary")).queryByRole("button", { name: /Done|Finish later/ })).toBeNull();
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Back to Documents" }).getAttribute("href")).toBe("/documents");
+    expect(screen.queryByText(/of 0 reviewed/)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Read it again" }));
+    await waitFor(() => expect(api.writes()).toEqual([`POST /api/imports/${IMPORT}/retry`]));
   });
 
   it("says a re-import with nothing changed has nothing to review", async () => {
@@ -933,12 +974,12 @@ describe("re-grading an accepted fact (issue #37)", () => {
     open([PORTFOLIO]);
     const block = within(await card("f-measured")).getByRole("region", { name: "Likely already in your record" });
 
-    expect(within(block).getByText("Graded by default · attested")).toBeTruthy();
+    expect(within(block).getByText("Answered by the importer: Yes, without a number")).toBeTruthy();
     const grades = within(block).getByRole("group", { name: "Re-grade" });
     expect(within(grades).getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Measured",
-      "Attested",
-      "Generated",
+      "Yes, with a number",
+      "Yes, without a number",
+      "No, it was inferred",
       "Reject",
     ]);
     // Actions, not a radio group: nothing reads as already chosen.
@@ -951,7 +992,7 @@ describe("re-grading an accepted fact (issue #37)", () => {
     });
     const grades = within(await card("f-measured")).getByRole("group", { name: "Re-grade" });
 
-    await user.click(within(grades).getByRole("button", { name: "Attested" }));
+    await user.click(within(grades).getByRole("button", { name: "Yes, without a number" }));
 
     await waitFor(() => expect(api.writes()).toEqual(["POST /api/facts/f-old-3/regrade"]));
     expect(api.bodyOf("POST", "/api/facts/f-old-3/regrade")).toEqual({ provenance: "attested" });
@@ -976,7 +1017,7 @@ describe("re-grading an accepted fact (issue #37)", () => {
     });
     const block = within(await card("f-measured")).getByRole("region", { name: "Likely already in your record" });
 
-    await user.click(within(block).getByRole("button", { name: "Measured" }));
+    await user.click(within(block).getByRole("button", { name: "Yes, with a number" }));
 
     expect((await within(block).findByRole("alert")).textContent).toBe(
       "A Measured fact needs a passage in the source that proves it.",
@@ -1079,8 +1120,8 @@ describe("an import whose facts were accepted on arrival (issue #57)", () => {
 
     expect(screen.getByText("3 facts, already in your record")).toBeTruthy();
     expect(screen.queryByText(/reviewed$/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Finish review" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Done" }).length).toBeGreaterThan(0);
+    expect(finishIn("header").textContent).toBe("Done");
+    expect(finishIn("rail").textContent).toBe("Done");
     // Nothing to review, so neither review pill; what is flagged has one.
     expect(screen.queryByRole("button", { name: /^To review/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Reviewed/ })).toBeNull();
@@ -1147,7 +1188,7 @@ describe("an import whose facts were accepted on arrival (issue #57)", () => {
     const plain = await card("f-attested");
     await user.click(within(plain).getByRole("button", { name: "Change" }));
     const panel = within(plain).getByRole("region", { name: "Change this fact" });
-    await user.click(within(panel).getByRole("radio", { name: "Generated" }));
+    await user.click(within(panel).getByRole("radio", { name: "No, it was inferred" }));
 
     await waitFor(() => expect(api.writes()).toEqual(["POST /api/facts/f-attested/regrade"]));
     expect(api.bodyOf("POST", "/api/facts/f-attested/regrade")).toEqual({ provenance: "generated" });
@@ -1159,7 +1200,7 @@ describe("an import whose facts were accepted on arrival (issue #57)", () => {
     });
     const priv = await card("f-private");
     await user.click(within(priv).getByRole("button", { name: "Change" }));
-    await user.click(within(within(priv).getByRole("region", { name: "Change this fact" })).getByRole("radio", { name: "Restricted" }));
+    await user.click(within(within(priv).getByRole("region", { name: "Change this fact" })).getByRole("radio", { name: "Employers, with the client unnamed" }));
 
     await waitFor(() => expect(api.writes()).toEqual(["PATCH /api/facts/f-private"]));
     expect(api.bodyOf("PATCH", "/api/facts/f-private")).toEqual({ disclosure: "restricted" });
@@ -1306,7 +1347,7 @@ describe("facts still waiting from before automatic acceptance (issue #57)", () 
     const waiting = await card("f-attested");
 
     expect(within(waiting).getByRole("button", { name: "Accept" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Finish review" })).toBeTruthy();
+    expect(finishIn("header").textContent).toBe("Finish later");
     expect(screen.getByText("0 of 4 reviewed")).toBeTruthy();
   });
 });

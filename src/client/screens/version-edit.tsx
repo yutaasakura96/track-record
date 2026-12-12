@@ -26,7 +26,7 @@
  * the edit on top of it, so fixing one line of a fresh draft costs no
  * regeneration and the history still shows what the model wrote.
  */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import {
   ApiError,
@@ -34,14 +34,16 @@ import {
   useDoc,
   useEditDraft,
   useEditVersion,
+  useFactLabels,
   useProposal,
   useProposalContent,
   useStoredVersion,
   useVersionHistory,
   type Doc,
   type EditResult,
+  type FactLabel,
 } from "../api";
-import { Button, Mono, MonoId, Notice, Panel } from "../components/ui";
+import { Button, Mono, Notice, Panel } from "../components/ui";
 import { DownloadButton, WithheldFacts, withheldFacts } from "../components/download-button";
 import { ReadFailure } from "../components/read-failure";
 import { moved } from "../reorder";
@@ -240,6 +242,7 @@ function Editor({
   cancelNote?: string;
 }) {
   const [draft, setDraft] = useState<RenderContent | null>(null);
+  const labels = useFactLabels();
   // Anything the save threw: a refusal, or a request that never arrived.
   const [refusal, setRefusal] = useState<unknown>(null);
   const [saved, setSaved] = useState<EditResult | null>(null);
@@ -343,6 +346,7 @@ function Editor({
                 <BlockRow
                   key={block.id}
                   block={block}
+                  labels={labels.data}
                   refused={block.factIds.some((id) => refusedFactIds.has(id))}
                   focus={focusBlock === block.id}
                   onFocused={() => setFocusBlock(null)}
@@ -479,6 +483,7 @@ function BlockRow({
   onMove,
   onDelete,
   onUncite,
+  labels,
 }: {
   block: Block;
   refused: boolean;
@@ -490,6 +495,8 @@ function BlockRow({
   onMove: (by: -1 | 1) => void;
   onDelete: () => void;
   onUncite: (factId: string) => void;
+  /** Every fact by id, to name each citation; undefined while it is read. */
+  labels: Map<string, FactLabel> | undefined;
 }) {
   const text = useRef<HTMLDivElement>(null);
   /** The text as it was when focus entered — what `Escape` restores. */
@@ -548,24 +555,7 @@ function BlockRow({
         {/* Citations are shown to be REMOVED. Adding one is a fact picker S16
             does not ask for; a block that cites nothing is legal, and a
             hand-typed sentence is the author's, not a fact's. */}
-        {block.factIds.length > 0 ? (
-          <div className="mt-4 ml-2 flex flex-wrap items-center gap-8">
-            {block.factIds.map((factId) => (
-              <span key={factId} className="flex items-center gap-4">
-                <MonoId className="text-text-dimmer">{factId}</MonoId>
-                <button
-                  type="button"
-                  aria-label={`Remove citation ${factId}`}
-                  title="Remove citation"
-                  onClick={() => onUncite(factId)}
-                  className="text-text-ghost px-4 rounded-chip text-smaller hover:bg-border hover:text-text-secondary"
-                >
-                  ×
-                </button>
-              </span>
-            ))}
-          </div>
-        ) : null}
+        {block.factIds.length > 0 ? <Citations factIds={block.factIds} labels={labels} onUncite={onUncite} /> : null}
       </div>
 
       {/* Absent, not disabled, where it cannot apply: the first block of a
@@ -599,6 +589,76 @@ const Bare = ({ label, onClick }: { label: string; onClick: () => void }) => (
  * author's typing in order to report someone else's pending proposal would be
  * the second loss of the same minute.
  */
+/** Said beside a citation whose fact will not print, whatever the block says (`docs/04` §3.4). */
+function cue(label: FactLabel | undefined): string | null {
+  if (!label) return "Not in your record";
+  if (label.status === "rejected") return "Rejected";
+  if (label.disclosure === "private") return "Private";
+  if (label.provenance === "generated") return "Not confirmed";
+  if (label.disclosure === "restricted") return "Client unnamed";
+  return null;
+}
+
+const short = (claim: string) => (claim.length > 80 ? `${claim.slice(0, 79).trimEnd()}…` : claim);
+
+/**
+ * A block's citations, named by the claim each cites (issue #211). Folded by
+ * default, so the text reads first: a block can cite a dozen facts, and a
+ * whole draft hundreds. The id stays in the tooltip, for whoever needs it.
+ */
+function Citations({
+  factIds,
+  labels,
+  onUncite,
+}: {
+  factIds: string[];
+  labels: Map<string, FactLabel> | undefined;
+  onUncite: (factId: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const n = factIds.length;
+  return (
+    <div className="mt-4 ml-2">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((was) => !was)}
+        className="text-smaller text-text-dimmer px-4 -ml-4 rounded-chip hover:bg-border hover:text-text-secondary"
+      >
+        {open ? "Hide" : "Cites"} {n === 1 ? "1 fact" : `${n} facts`}
+      </button>
+      {open ? (
+        <ul id={listId} className="mt-4 grid gap-4">
+          {factIds.map((factId) => {
+            const label = labels?.get(factId);
+            const claim = label ? label.claim : labels ? "A fact no longer in your record" : "Reading the fact…";
+            const note = labels ? cue(label) : null;
+            return (
+              <li key={factId} className="flex items-center gap-6 min-w-0 text-smaller">
+                <span className="min-w-0 truncate text-text-dim" title={`${claim} (${factId})`}>
+                  {short(claim)}
+                </span>
+                {note ? <span className="shrink-0 text-text-faint">{note}</span> : null}
+                <button
+                  type="button"
+                  aria-label={`Remove citation: ${short(claim)}`}
+                  title="Remove citation"
+                  onClick={() => onUncite(factId)}
+                  className="shrink-0 text-text-ghost px-4 rounded-chip hover:bg-border hover:text-text-secondary"
+                >
+                  ×
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
 function Refusal({ error, withheld }: { error: unknown; withheld: { factId: string; problem: string }[] }) {
   const stale =
     error instanceof ApiError &&

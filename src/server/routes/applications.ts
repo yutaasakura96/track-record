@@ -85,10 +85,17 @@ const requirements = z
 
 const tooLong = `A job description can be at most ${JOB_DESCRIPTION_MAX.toLocaleString("en-US")} characters.`;
 
+/**
+ * Optional since #209: a job added by hand may have no posting text yet. Stored
+ * as `""`, never null, and a tailored document is refused until there is some
+ * (`addTailored`), because tailoring is written against it.
+ */
+const jobDescription = z.string().trim().max(JOB_DESCRIPTION_MAX, tooLong);
+
 export const createBody = z.strictObject({
   company,
   position,
-  jobDescription: z.string().trim().min(1, "Paste the job description.").max(JOB_DESCRIPTION_MAX, tooLong),
+  jobDescription: jobDescription.optional().default(""),
   postingUrl: postingUrl.optional(),
   requirements: requirements.optional(),
 });
@@ -115,6 +122,7 @@ const note = (what: string) =>
 const editBody = z.strictObject({
   company: company.optional(),
   position: position.optional(),
+  jobDescription: jobDescription.optional(),
   postingUrl: postingUrl.optional(),
   requirements: requirements.optional(),
   motivationNote: note("your reason for applying").optional(),
@@ -245,7 +253,12 @@ export function registerApplicationRoutes(app: Hono<AppEnv>) {
     const db = c.get("db");
     const id = pathParam(c, "id");
     const body = await parseBody(c, editBody);
-    await requireApplication(db, user.id, id);
+    const current = await requireApplication(db, user.id, id);
+    // Added once, never replaced (#209): a job added by hand may have none yet,
+    // and a pasted one stays as it was pasted (`docs/07` §9b).
+    if (body.jobDescription !== undefined && current.jobDescription.trim() !== "") {
+      throw validationFailed("The job description is kept as you pasted it, and cannot be changed.", ["jobDescription"]);
+    }
 
     const changes = Object.fromEntries(Object.entries(body).filter(([, value]) => value !== undefined));
     await db

@@ -147,7 +147,11 @@ card's document ref; the author reads it and presses Send. It is shown only in a
 (`import.meta.env.DEV`), because the server is local and reads the local database, and only where `save_render`
 could open a proposal (buildable, none waiting or being written). The link cannot install the server: without
 the config above, Claude answers that it has no Track Record tools. The web form, `claude.ai/new?q=`, is not
-documented and is not used. A production build would show it once a remote connector exists.
+documented and is not used.
+
+**Since #208 it is `Write it in Claude`, in production too.** It shows once a connector is connected
+(Account → Connected apps), or in a development build: the prompt to copy, with the Desktop link beside it.
+With nothing connected it links to Account, whose Connected apps panel gives the connector address.
 
 ## What the demonstration showed (after the rebase)
 

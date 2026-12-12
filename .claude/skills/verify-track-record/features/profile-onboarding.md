@@ -13,7 +13,7 @@ opens until the author has saved a complete profile.
 ## How to get to it (user POV)
 
 - Sign in to an empty record. Any route lands on the form.
-- "Edit profile" on the Career timeline screen, once a profile exists.
+- "Edit profile" on the Record, once a profile exists.
 
 ## Driving it with npm run verify
 
@@ -24,7 +24,7 @@ Preconditions: `npm run verify -- up` **without** `--seed`, so the record is emp
   Proven 2026-12-12.
 - **Save.** Write a journey that fills each labelled textbox with invented values (use `PROFILE` in
   `tests/e2e/fixture.ts` as the source) and clicks "Save and continue". It passes when the
-  navigation link "Career timeline" becomes visible. Then drive `/record` and check that the profile
+  navigation link "Record" becomes visible. Then drive `/record` and check that the profile
   region shows the saved name. Not yet driven.
 
 ## Gotchas

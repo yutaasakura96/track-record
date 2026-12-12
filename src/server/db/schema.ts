@@ -701,6 +701,33 @@ export const factFlags = pgTable("fact_flags", {
   index("fact_flags_user_checked_idx").on(t.userId, t.checkedAt),
 ]);
 
+/**
+ * Every model call the app makes with the deployment's key, one row each, for
+ * Account's usage view (issue #220). Written by `metered()` around the model
+ * seam, so a function added to the seam is recorded without a call site
+ * remembering to. Counts and a kind only: never a prompt, a claim or a text.
+ * The per-row token columns on `import_chunks`, `render_proposals` and
+ * `fact_flags` stay what they were; this is the one place that sums them all.
+ */
+export const modelCallKind = pgEnum("model_call_kind", [
+  "import",
+  "document",
+  "sort",
+  "explain",
+  "read_posting",
+  "capture",
+]);
+export const modelCalls = pgTable("model_calls", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: modelCallKind("kind").notNull(),
+  inputTokens: integer("input_tokens").notNull(),
+  outputTokens: integer("output_tokens").notNull(),
+  cacheCreationInputTokens: integer("cache_creation_input_tokens").notNull(),
+  cacheReadInputTokens: integer("cache_read_input_tokens").notNull(),
+  calledAt: timestamp("called_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("model_calls_user_called_idx").on(t.userId, t.calledAt)]);
+
 /* ------------------------------------------------ education & credentials */
 
 /** 履歴書 学歴 rows derive from this — TWO rows per record, 入学 and 卒業/修了/中退. */

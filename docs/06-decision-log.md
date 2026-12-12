@@ -8869,3 +8869,152 @@ happened twice, and each is fixed at the highest level that holds.
   holds. The Japanese and English render rules are product rules, enforced by the render validators
   and `check:attribution`.
 
+### [2026-12-12] One label for finishing a review, and a found-nothing import says so
+
+- **Context:** the UX audit (#216, #217). Fact Review's two finish buttons are one call
+  (`POST /api/imports/:id/finish`, which only counts and returns), but read `Finish review` in the
+  header and `Add N facts to record`, `Nothing accepted yet` or `Done` in the footer, sometimes two
+  of these at once. "Add N facts to record" promised a commit that does not exist: every accept and
+  reject is saved as it is made. And an import that failed with `no_facts_extracted` said both
+  "this import stopped before it finished. Press Retry to read the rest." and "No facts could be
+  extracted from this document."
+- **Decision:** both buttons take their label from `finishLabel()`: `Done` when no fact is open,
+  `Finish later` while facts are open or still being found. A failed or empty import has nothing to
+  finish: the footer button is left out and the header links `Back to Documents`. The `Next:` line
+  of a failed import branches on the error code, as the failure card already did, and Retry is
+  labelled for what it does: `Read it again`, `Retry from section N`, or `Retry`.
+- **Unchanged:** a failed import still never reads as a finished one. "Nothing was found to review",
+  the words of a finished import with no facts, stays its own case, and no failure says to finish.
+- **Verified:** `tests/client/fact-review.test.tsx`, and on the verify instance.
+
+### [2026-12-12] A job can be added without reading its posting
+
+- **Context:** #209. Add a job had one way forward, **Read it**, a model call; typing the fields was
+  offered only after a reading failed. So every application cost a call, even with the company and
+  the position known or no posting text at all.
+- **Decision:** **Fill it in yourself** opens the check step without reading. The posting is
+  optional on create and stored as `""`, so the column stays `not null`. It can be added once under
+  The job, and a pasted one is still never replaced (`docs/07` §9b). A tailored document is refused
+  (`428`) while there is none, and its buttons say why, because a tailored document is written
+  against the posting and one made without it would be the main document under another name.
+- **Verified:** `tests/applications.test.ts`, `tests/application-documents.test.ts`,
+  `tests/client/applications.test.tsx`, and on the verify instance.
+
+### [2026-12-12] Delete on the Career timeline asks first
+
+- **Context:** #210. Every Delete on the timeline (a job, role, project, school or certification) and
+  every gap explanation's Remove acted on the first click, beside Edit. The server deletes these
+  rows outright, and one misclick could leave a job with no role, which stops the English résumé
+  being generated.
+- **Decision:** confirm first, not undo after. An undo would need the row restored with its id and
+  everything that points at it, for a mistake one dialog prevents. `ConfirmDelete` is one modal
+  alert dialog for every such delete: it names the row, says what changes, ends `This cannot be
+  undone.`, and puts the focus on `Keep it`. A refusal (`409`) is still shown in the card, as before;
+  the flash line says what was deleted.
+- **Not done:** warning before the attempt that a job or project will be refused. The client would
+  have to keep the server's counts in step, which the existing rule (`docs/10` Screen 4) declined.
+- **Verified:** `tests/client/record.test.tsx`, and on the verify instance.
+
+### [2026-12-12] An Account screen, with Sign out and Sign out of every device
+
+- **Context:** #215. There was no way to sign out from the app, though `docs/08` §3 chose database
+  sessions so that "sign out everywhere, now" would mean now. Connected apps sat at the foot of the
+  profile form, under a `Save and continue` that had nothing to do with it.
+- **Decision:** `/account`, reached from the sidebar's footer, which keeps its `Personal record`
+  label and is named `Account: <name>` for a screen reader. It shows the signed-in email, **Sign out**
+  (`POST /api/auth/sign-out`) and **Sign out of every device** (`POST /api/auth/revoke-sessions`,
+  asked once, this session included), both Better Auth's own endpoints, so no route is added.
+  Connected apps moved here. Signing out clears the client's cache and replaces the page with the
+  sign-in screen, so Back cannot show a record read under the ended session.
+- **Not done:** a usage view. Whether it is worth building turned on #208 and is #220.
+- **Verified:** `tests/sign-out.test.ts` (real sessions, the OIDC fixture), `tests/client/connected-apps.test.tsx`.
+
+### [2026-12-12] The app shows the Claude route, and says what its own Generate costs
+
+- **Context:** #208. The connector (#178–#186) lets Claude write, tailor, capture and read a posting
+  on the author's own plan, but the production app showed none of it: `Open in Claude` rendered only
+  in a development build, Connected apps said "No app is connected" with no way to connect, and every
+  Generate, Regenerate and Make-a-tailored button billed the deployment's key on one press with no word
+  of it.
+- **Decision:** `Write it in Claude` beside every document action, on Home, a document's page and an
+  application, including the three Make-a-tailored buttons (their prompt calls `tailor_document`
+  first). With a connector to reach, it opens the prompt to copy and the Claude Desktop link, and is
+  the stronger button; the app's own buttons go quiet and say `Uses this app's API credits.` With
+  none, it links to Account, where Connected apps now gives the connector address and the claude.ai
+  steps (`docs/specs/mcp-spike.md`, Connecting). One line beside the buttons says what they cost, as
+  do Read it and Explain this.
+- **Kept, not removed:** the in-app Generate. It still works without a connector, and import
+  extraction has no Claude path in the app yet. Removing it is a decision for once the connector
+  is the only way the author writes.
+- **Not verified:** that `claude.ai/new?q=` prefills the web composer; it is undocumented, so only the
+  Desktop link is offered and the prompt is there to copy.
+- **Verified:** `tests/client/open-in-claude.test.tsx`, `tests/client/connected-apps.test.tsx`,
+  `tests/client/overview.test.tsx`, and on the verify instance.
+
+### [2026-12-12] Every model call the app makes is counted, and Account shows the month
+
+- **Context:** #220, decided after #208. Generation can go through Claude on the author's plan, but
+  import extraction, the in-app Generate and the Read it and Explain this buttons still bill the
+  deployment's key, and nothing in the app said how much. Tokens were stored for imports, proposals
+  and flag explanations only; reading a posting, Quick capture and sorting only logged theirs.
+- **Decision:** `metered()` wraps the model seam where it is made (each request in `app.ts`, both
+  workflows) and writes one `model_calls` row per call. Its table is keyed by `ModelSeam`'s own
+  function names, so a new function does not compile until it says how it is counted; a call waits
+  for its row before it resolves, so a Worker never ends with it unwritten, and a failed write never
+  fails the call. `GET /api/usage` sums the month by kind at the `cost.ts` rates, and Account shows
+  it as an estimate, with the Anthropic Console named as the bill.
+- **Not done:** the per-button estimate before a call runs. A median per kind means little until
+  there are months of rows; the cost line beside the buttons (#208) says what they spend on.
+- **Verified:** `tests/usage.test.ts` (every seam function counted, failures swallowed, per user and
+  per month), `tests/client/connected-apps.test.tsx`.
+
+### [2026-12-12] One Record: the timeline, each job's achievements in place, and Skills
+
+- **Supersedes** the navigation of #112 (Career record), #113 (Career timeline) and #114 (Skills),
+  each of which stands as a screen; not their contents.
+- **Context:** #212. One record was three sidebar rows, and no row edited an achievement: an
+  imported one was changed inside the import review of its source document, a hand-added one on
+  Quick capture, and the Career record said "it cannot be edited here". `Documents` (imported files)
+  sat beside Home's `Your career documents` (outputs).
+- **Decision:** the sidebar is Home, Record, Imported files, Flagged, Applications. Record (`/record`)
+  is the timeline with each job's achievements folded under it and editable in place (words, who
+  may read it, whether the source states it, the job, Reject), and Skills as its last section. Edits
+  go through the fact endpoints the review cards use; nothing on the server changed.
+- **Kept, deliberately:** `/master` as the read-only "one document" view, with its language tabs,
+  filters and Markdown download, now reached from Record's header and Home rather than the sidebar;
+  and `/skills` as a screen of its own, because Skills works on a phone (#75) and the Record does
+  not. The phone menu keeps a Skills row.
+- **Not done:** Quick capture adding straight onto the Record. A captured fact appears under its job
+  on the next read, which is the same thing a moment later.
+- **Verified:** `tests/client/record.test.tsx`, `tests/client/overview.test.tsx`,
+  `tests/client/phone-width.test.tsx`, and on the verify instance.
+
+### [2026-12-12] The screens say what a fact's settings mean, not their names
+
+- **Context:** #214. Every fact card printed `ACCEPTED · MEASURED · RESTRICTED`, its controls were
+  labelled `Worth` and `Who` over the six enum values, the rail counted "N need promotion", and the
+  proposal footer said "Restricted, so check the wording". The values were explained, but the author
+  had to learn six terms and a verb to answer whether a fact will appear in a document and how
+  carefully it must be worded, and the first depends on both settings at once.
+- **Decision:** the domain terms stay in code, the schema, the API, the MCP tools and `docs/`. The
+  screens ask `Is it stated in the source?` and `Who may read it?`, with answers in plain words,
+  and say one status derived from both. The words live in one module (`fact-words.tsx`), used by
+  Fact Review, the Record, Quick capture, Flagged and the career record, and `CONTEXT.md` carries
+  the mapping. The proposal footer and the download refusal say the same in their own sentences.
+- **Verified:** `tests/client/fact-review.test.tsx`, `tests/client/master-document.test.tsx`,
+  `tests/client/record.test.tsx`, and on the verify instance.
+
+### [2026-12-12] A proposal is read as a document first, and its notes say what to fix
+
+- **Context:** #213. A regeneration opened as a side-by-side line diff: the 職務経歴書's took 69
+  changes, mostly "no matching line" and "removed", so the author could not read what the new
+  document said. The footer stacked about nine notes, four of them the same 事業内容 sentence, with
+  the things to fix mixed into reassurance. With #208, Claude's saves land here too.
+- **Decision:** the diff endpoint sends the proposed document for every proposal, and the review
+  opens on it, as a first version always has, with the counts in one line and `Compare with vN`
+  for the split view. The footer splits into `To fix before sending` (warnings, grouped, each with
+  the way to its fix) and a folded `For your information`. `businessLineWarnings` names every
+  employer in one line.
+- **Kept:** the split view itself, the per-change rationale, and every action and its order.
+- **Verified:** `tests/client/diff-review.test.tsx`, `tests/renders.test.ts`,
+  `tests/shokumu-layout.test.ts`, and on the verify instance.

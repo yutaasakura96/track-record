@@ -13,7 +13,7 @@ import { relative, SAVED_FROM_CLAUDE, savedFromClaude } from "../format";
 import { DocumentPage } from "./document-page";
 import { Action, EditLink, QUIET, SECONDARY } from "./document-row";
 import { DownloadButton } from "./download-button";
-import { OpenInClaude } from "./open-in-claude";
+import { OpenInClaude, useClaudeRoute } from "./open-in-claude";
 import { Dot } from "./ui";
 import { MASTER_WORDS, type MasterLanguage } from "~/shared/master-document";
 
@@ -117,6 +117,7 @@ export function DocumentCard({
 }) {
   const status = documentStatus(row);
   const version = row.currentVersionId !== null;
+  const claude = useClaudeRoute();
   return (
     <Card title={row.title} thumbnail={<RenderThumbnail row={row} />}>
       <Status tone={status.tone}>{status.text}</Status>
@@ -153,7 +154,8 @@ export function DocumentCard({
         <EditLink row={row} />
         <OpenInClaude row={row} />
         <span className={version || row.status === "proposal_pending" ? "ml-auto" : ""}>
-          <Action row={row} canGenerate={canGenerate} busy={busy} onGenerate={onGenerate} quiet={version} />
+          {/* Quiet beside Write it in Claude: the app's own call bills its API key (#208). */}
+          <Action row={row} canGenerate={canGenerate} busy={busy} onGenerate={onGenerate} quiet={version || claude.available} />
         </span>
       </div>
     </Card>

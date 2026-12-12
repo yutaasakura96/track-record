@@ -75,7 +75,7 @@ export function MasterDocumentScreen() {
       <Sidebar name={profile.data?.nameLatin ?? ""} />
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="h-header shrink-0 flex items-center gap-12 px-20 bg-surface border-b border-border">
-          <h1 className="text-panel font-semibold tracking-snug text-text-strong">Career record</h1>
+          <h1 className="text-panel font-semibold tracking-snug text-text-strong">Record, as one document</h1>
           <span className="text-smaller text-text-dimmer">Everything you have done, from every source</span>
           <span className="ml-auto">{hasContent ? <Download language={language} /> : null}</span>
         </header>
@@ -97,9 +97,12 @@ export function MasterDocumentScreen() {
           >
             Everything you have done, from every document you imported and everything you added by
             hand, including what a résumé leaves out. {WRITTEN_FROM[language]} It is built from your
-            record each time you open it, so it cannot be edited here: change an achievement on its
-            own card. The tabs change the names and headings to the ones a document of that language
-            uses; each achievement reads as it was written, and none is translated.
+            record each time you open it, to read or to download; change an achievement on the{" "}
+            <Link to="/record" className="text-accent-link">
+              Record
+            </Link>
+            , under its job. The tabs change the names and headings to the ones a document of that
+            language uses; each achievement reads as it was written, and none is translated.
           </ScreenIntro>
 
           <LanguagePanel name={TABS} className="grid gap-20 content-start">
@@ -431,12 +434,8 @@ function Provenance({ facts }: { facts: MasterFact[] }) {
               )}
               <span className="text-row font-medium text-text-strong">{row.plain}</span>
             </div>
-            <p className="mt-4 pl-14 text-small text-text-body">
-              <span className="mr-6 border border-border-control rounded-chip px-6 py-2 text-smaller text-text-muted">
-                {row.term}
-              </span>
-              {row.about}
-            </p>
+            {/* The plain words only (#214): the enum's name is for code and docs. */}
+            <p className="mt-4 pl-14 text-small text-text-body">{row.about}</p>
           </li>
         ))}
       </ul>

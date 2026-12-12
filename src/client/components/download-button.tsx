@@ -29,8 +29,8 @@ export const FORMAT_LABEL: Record<DownloadFormat, string> = { docx: "Word", md: 
 export const CITATION_PROBLEM: Record<string, string> = {
   unknown: "is not in your record",
   "not-accepted": "has not been accepted",
-  private: "is Private",
-  generated: "is Generated provenance",
+  private: "is private, for you only",
+  generated: "is not confirmed by its source",
 };
 
 export interface WithheldFact {
