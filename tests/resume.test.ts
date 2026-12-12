@@ -970,6 +970,8 @@ describe("an employer's context line and Technologies line (issue #177)", () => 
     const prompt = buildGenerationPrompt(named);
     expect(prompt).toContain("· clients that may be named: Kakuu Motors");
     expect(prompt).toContain("The one exception is a client the Employers list gives as one that may be named");
+    expect(prompt).toContain('never "for a client" or "for an automaker"');
+    expect(prompt).toContain("that employer's context line names the client the work served");
     expect(buildGenerationPrompt({ ...spec, register: "R" })).not.toContain("clients that may be named:");
   });
 
