@@ -8869,3 +8869,18 @@ part of this.
   against the posting and one made without it would be the main document under another name.
 - **Verified:** `tests/applications.test.ts`, `tests/application-documents.test.ts`,
   `tests/client/applications.test.tsx`, and on the verify instance.
+
+### [2026-12-12] Delete on the Career timeline asks first
+
+- **Context:** #210. Every Delete on the timeline (a job, role, project, school or certification) and
+  every gap explanation's Remove acted on the first click, beside Edit. The server deletes these
+  rows outright, and one misclick could leave a job with no role, which stops the English résumé
+  being generated.
+- **Decision:** confirm first, not undo after. An undo would need the row restored with its id and
+  everything that points at it, for a mistake one dialog prevents. `ConfirmDelete` is one modal
+  alert dialog for every such delete: it names the row, says what changes, ends `This cannot be
+  undone.`, and puts the focus on `Keep it`. A refusal (`409`) is still shown in the card, as before;
+  the flash line says what was deleted.
+- **Not done:** warning before the attempt that a job or project will be refused. The client would
+  have to keep the server's counts in step, which the existing rule (`docs/10` Screen 4) declined.
+- **Verified:** `tests/client/record.test.tsx`, and on the verify instance.

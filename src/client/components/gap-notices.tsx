@@ -14,6 +14,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { failureText, useCareerTimeline, useGapNoteActions } from "../api";
 import { Button } from "./ui";
+import { ConfirmDelete } from "./confirm-delete";
 import {
   GAP_NOTE_MAX,
   gapLabelEn,
@@ -78,7 +79,6 @@ export function GapNotice({ gap }: { gap: CareerGap }) {
 /** An explained gap: its ※ row as the 履歴書 prints it, and the way to change or take it back. */
 export function ExplainedGap({ gap, note }: { gap: CareerGap; note: TimelineGapNote }) {
   const [editing, setEditing] = useState(false);
-  const { remove } = useGapNoteActions();
   if (editing) {
     return (
       <div className="grid gap-4 text-smaller">
@@ -99,20 +99,11 @@ export function ExplainedGap({ gap, note }: { gap: CareerGap; note: TimelineGapN
         <Button variant="bare" onClick={() => setEditing(true)}>
           Edit
         </Button>
-        <Button
-          variant="bare"
-          onClick={() => remove.mutate(note.id)}
-          disabled={remove.isPending}
-          disabledReason="Removing…"
-          aria-label={`Remove the explanation of ${gapLabelEn(gap)}`}
-        >
-          Remove
-        </Button>
-        {remove.isError ? (
-          <span role="alert" className="text-removed">
-            {failureText(remove.error)}
-          </span>
-        ) : null}
+        <RemoveNote
+          note={note}
+          label={`Remove the explanation of ${gapLabelEn(gap)}`}
+          consequence="The 履歴書 stops printing it under the row the gap follows."
+        />
       </span>
     </div>
   );
@@ -124,7 +115,6 @@ export function ExplainedGap({ gap, note }: { gap: CareerGap; note: TimelineGapN
  * are no longer the gap's.
  */
 export function StaleGapNote({ note }: { note: TimelineGapNote }) {
-  const { remove } = useGapNoteActions();
   return (
     <div className="grid gap-4 text-smaller">
       <p lang="ja" className="text-text-secondary">
@@ -134,19 +124,7 @@ export function StaleGapNote({ note }: { note: TimelineGapNote }) {
         These months are no longer a gap in your record, so the 履歴書 does not print this.
       </p>
       <span className="flex flex-wrap items-center gap-x-4 -ml-6">
-        <Button
-          variant="bare"
-          onClick={() => remove.mutate(note.id)}
-          disabled={remove.isPending}
-          disabledReason="Removing…"
-        >
-          Remove
-        </Button>
-        {remove.isError ? (
-          <span role="alert" className="text-removed">
-            {failureText(remove.error)}
-          </span>
-        ) : null}
+        <RemoveNote note={note} consequence="It is printed nowhere now, and its words go with it." />
       </span>
     </div>
   );
@@ -209,5 +187,29 @@ function GapNoteForm({ gap, note, onDone }: { gap: CareerGap; note: TimelineGapN
         </Button>
       </span>
     </form>
+  );
+}
+
+/** Remove for a ※ row, asked first like every delete on the timeline (issue #210). */
+function RemoveNote({ note, label, consequence }: { note: TimelineGapNote; label?: string; consequence: string }) {
+  const { remove } = useGapNoteActions();
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <Button variant="bare" onClick={() => setConfirming(true)} aria-label={label}>
+        Remove
+      </Button>
+      {confirming ? (
+        <ConfirmDelete
+          question="Remove this explanation?"
+          consequence={consequence}
+          confirmLabel="Remove it"
+          busy={remove.isPending}
+          failure={remove.isError ? failureText(remove.error) : null}
+          onConfirm={() => remove.mutate(note.id, { onSuccess: () => setConfirming(false) })}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : null}
+    </>
   );
 }

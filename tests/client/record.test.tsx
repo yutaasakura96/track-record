@@ -280,6 +280,8 @@ describe("the timeline", () => {
     expect(screen.queryByText(/is covered by no 学歴・職歴 entry/)).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Remove the explanation of April 2017–March 2021 (48 months)" }));
+    expect(api.writes()).toEqual([]);
+    await user.click(within(await screen.findByRole("alertdialog", { name: "Remove this explanation?" })).getByRole("button", { name: "Remove it" }));
     await waitFor(() => expect(api.writes()).toEqual(["DELETE /api/gap-notes/gap-test-1"]));
   });
 
@@ -641,14 +643,47 @@ describe("editing an employer", () => {
 
 /* ------------------------------------------------------------------ delete */
 
+/** Answers the delete confirmation (issue #210). */
+async function confirm(user: { click: (element: Element) => Promise<void> }) {
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete it" }));
+}
+
 describe("deleting an employer", () => {
   const DELETE = "DELETE /api/employers/emp-test-qorvane";
+
+  // Issue #210: the server deletes the row outright, so Delete asks first.
+  it("asks first, names what goes and that it cannot be undone, and keeps it on Keep it or Escape", async () => {
+    const { api, user } = open({ [DELETE]: undefined });
+    const qorvane = await card();
+
+    await user.click(within(qorvane).getByRole("button", { name: "Delete Qorvane KK" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Delete the job Qorvane KK?" });
+    expect(dialog.textContent).toContain("This cannot be undone.");
+    expect(document.activeElement?.textContent).toBe("Keep it");
+    await user.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+
+    await user.click(within(qorvane).getByRole("button", { name: "Delete Qorvane KK" }));
+    await screen.findByRole("alertdialog");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(api.writes()).toEqual([]);
+  });
+
+  it("says what was deleted once it is gone", async () => {
+    const { user } = open({ [DELETE]: undefined });
+    const qorvane = await card();
+    await user.click(within(qorvane).getByRole("button", { name: "Delete Qorvane KK" }));
+    await confirm(user);
+    expect((await screen.findByRole("status")).textContent).toBe("Deleted the job Qorvane KK.");
+  });
 
   it("deletes the card it was clicked on", async () => {
     const { api, user } = open({ [DELETE]: undefined });
     const qorvane = await card();
 
     await user.click(within(qorvane).getByRole("button", { name: "Delete Qorvane KK" }));
+    await confirm(user);
 
     await waitFor(() => expect(api.writes()).toEqual([DELETE]));
     expect(within(qorvane).queryByRole("alert")).toBeNull();
@@ -662,6 +697,7 @@ describe("deleting an employer", () => {
     const qorvane = await card();
 
     await user.click(within(qorvane).getByRole("button", { name: "Delete Qorvane KK" }));
+    await confirm(user);
 
     const alert = await within(qorvane).findByRole("alert");
     expect(toneOf(alert)).toBe("text-secondary");
@@ -674,8 +710,10 @@ describe("deleting an employer", () => {
     const qorvane = await card();
 
     await user.click(within(qorvane).getByRole("button", { name: "Delete Qorvane KK" }));
+    await confirm(user);
 
-    const alert = await within(qorvane).findByRole("alert");
+    // Not a refusal about the row: said in the dialog, which stays open to try again.
+    const alert = await within(await screen.findByRole("alertdialog")).findByRole("alert");
     expect(alert.textContent).toBe(NOT_REACHED);
     expect(api.writes()).toEqual([DELETE]);
   });
@@ -686,10 +724,12 @@ describe("deleting an employer", () => {
     const qorvane = await card();
 
     await user.click(within(qorvane).getByRole("button", { name: "Delete Qorvane KK" }));
+    await confirm(user);
     await within(qorvane).findByRole("alert");
 
     answer = undefined;
     await user.click(within(qorvane).getByRole("button", { name: "Delete Qorvane KK" }));
+    await confirm(user);
 
     await waitFor(() => expect(within(qorvane).queryByRole("alert")).toBeNull());
   });
@@ -705,6 +745,7 @@ describe("deleting inside a card", () => {
     const qorvane = await card();
 
     await user.click(within(qorvane).getByRole("button", { name: "Delete Ledger rebuild" }));
+    await confirm(user);
 
     expect((await within(qorvane).findByRole("alert")).textContent).toBe(message);
     expect(api.writes()).toEqual([DELETE]);
@@ -716,6 +757,7 @@ describe("deleting inside a card", () => {
     const qorvane = await card();
 
     await user.click(within(qorvane).getByRole("button", { name: "Delete Platform Lead" }));
+    await confirm(user);
 
     await waitFor(() => expect(api.writes()).toEqual([DELETE]));
     expect(within(qorvane).queryByRole("alert")).toBeNull();

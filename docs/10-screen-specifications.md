@@ -858,6 +858,14 @@ refusal names Screen 8 rather than asking for a reassignment: a document's facts
 so refiling the document from Documents is what moves them (`docs/06`, 2026-09-21). Edit and Delete
 are named for their row (`Delete Platform Lead`), since a card holds several of each.
 
+**Delete asks first** (#210). The server deletes these rows outright, so `Delete` opens a modal
+alert dialog named for what goes, `Delete the role Platform Lead?` (job, role, project, school,
+certification), with one line on what changes and `This cannot be undone.` `Keep it` (bare) has
+the focus; Escape and a click outside keep it too. **`Delete it`** (secondary) deletes. A `409`
+refusal closes the dialog and is shown at the top of the card as above; any other failure stays in
+the dialog to try again. Once deleted, the flash line says `Deleted the role Platform Lead.` The
+gap explanations' `Remove` asks the same way: `Remove this explanation?` and **`Remove it`**.
+
 **Per-render inclusion** (S13, added 2026-09-13; one line since #113). Employer, project and
 education rows carry one line naming only the exceptions — `In all 5 documents` or `Left out of:
 履歴書`, listing every excluded document even when most are off — and `Change`, which opens a popover

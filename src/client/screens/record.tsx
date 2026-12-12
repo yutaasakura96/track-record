@@ -55,6 +55,9 @@ import {
   type CareerTimeline,
 } from "~/shared/career-timeline";
 import { ExplainedGap, GapNotice, StaleGapNote } from "../components/gap-notices";
+import { ConfirmDelete } from "../components/confirm-delete";
+import { FlashLine } from "../components/flash-line";
+import { useFlashStore } from "../stores/flash";
 
 /* ------------------------------------------------------------------ fields */
 
@@ -386,6 +389,7 @@ export function Record() {
   return (
     <div className="min-h-screen flex">
       <Sidebar name={profile.data?.nameLatin ?? ""} />
+      <FlashLine />
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="h-header shrink-0 flex items-center gap-12 px-20 bg-surface border-b border-border">
           <h1 className="text-panel font-semibold tracking-snug text-text-strong">Career timeline</h1>
@@ -1069,6 +1073,31 @@ function RowActions({
   onRemoved: (id: string) => void;
 }) {
   const actions = useEntityActions(entity);
+  const flash = useFlashStore((state) => state.show);
+  const [confirming, setConfirming] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const { noun, consequence } = DELETING[entity];
+
+  const deleteIt = async () => {
+    setFailure(null);
+    onConflict(null);
+    try {
+      await actions.remove.mutateAsync(id);
+    } catch (error) {
+      // Something still points at it: said where the row's card starts, as before.
+      if (error instanceof ApiError && error.code === "conflict") {
+        setConfirming(false);
+        onConflict(failureText(error));
+        return;
+      }
+      setFailure(failureText(error));
+      return;
+    }
+    setConfirming(false);
+    onRemoved(id);
+    flash(`Deleted the ${noun} ${title}.`);
+  };
+
   return (
     <span className="ml-auto shrink-0 flex items-center gap-4">
       <Button variant="bare" aria-label={`${open ? "Close" : "Edit"} ${title}`} onClick={onToggle}>
@@ -1077,21 +1106,53 @@ function RowActions({
       <Button
         variant="bare"
         aria-label={`Delete ${title}`}
-        onClick={async () => {
-          onConflict(null);
-          try {
-            await actions.remove.mutateAsync(id);
-            onRemoved(id);
-          } catch (error) {
-            onConflict(failureText(error));
-          }
+        onClick={() => {
+          setFailure(null);
+          setConfirming(true);
         }}
       >
         Delete
       </Button>
+      {confirming ? (
+        <ConfirmDelete
+          question={`Delete the ${noun} ${title}?`}
+          consequence={consequence}
+          busy={actions.remove.isPending}
+          failure={failure}
+          onConfirm={() => void deleteIt()}
+          onCancel={() => setConfirming(false)}
+        />
+      ) : null}
     </span>
   );
 }
+
+/**
+ * What each delete is called and what it changes, said before it happens
+ * (issue #210). The server deletes these rows outright.
+ */
+const DELETING: Record<EntityKey, { noun: string; consequence: string }> = {
+  employers: {
+    noun: "job",
+    consequence: "Every document stops listing it, with its dates. A job with roles or projects is refused until they are gone.",
+  },
+  roles: {
+    noun: "role",
+    consequence: "Every document stops listing this title under its job. A job left with no role cannot head an English résumé.",
+  },
+  projects: {
+    noun: "project",
+    consequence: "Every document stops listing it. A project with achievements filed under it is refused until they move.",
+  },
+  educations: {
+    noun: "school",
+    consequence: "The 履歴書 loses its 学歴 rows for it, and the other documents stop listing it.",
+  },
+  certifications: {
+    noun: "certification",
+    consequence: "The 履歴書's 免許・資格 and every other document stop listing it.",
+  },
+};
 
 function Conflict({ text }: { text: string }) {
   return (
