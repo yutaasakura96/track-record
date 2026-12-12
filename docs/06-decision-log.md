@@ -8767,3 +8767,14 @@ part of this.
   filter without putting it in the prompt. `withResumeTechnologies` reads it first.
 - **Verified:** `tests/resume.test.ts` (the prompt line and the exception) and
   `tests/renders.test.ts` (the résumé's inputs carry the curation and the named clients).
+
+### [2026-12-12] A cleared client is named, not merely allowed
+
+- **Context:** with `named_clients` set, the regenerated 職務経歴書 named the client, but the
+  résumé's context line still wrote "a client data centre exit". The rule only permitted the name,
+  and the model kept its generalising habit.
+- **Decision:** the rule and the résumé's context-line instruction now require the name: a cleared
+  client is written by the name given wherever its work is described, never "a client" or "an
+  automaker", and the context line names the client the work served. The examples use a
+  `<client>` placeholder rather than an invented name, which a model could copy into a real
+  document.
