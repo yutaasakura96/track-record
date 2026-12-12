@@ -75,7 +75,7 @@ switches on. `details` is optional and shape-varies by code.
 | `unauthenticated` | 401 | No valid session |
 | `not_found` | 404 | Does not exist, **or** belongs to another user |
 | `validation_failed` | 422 | Zod rejected the body. `details.fields` names the offenders |
-| `conflict` | 409 | The action contradicts current state — deleting an employer with facts, accepting an already-decided proposal |
+| `conflict` | 409 | The action contradicts current state — deleting an employer with facts, accepting an already-decided proposal. Also any unique-index violation no route names (`violatesUnique`): two requests raced, and the loser is told to reload, never given a 500 (`06`, 2026-12-12) |
 | `precondition_failed` | 428 | The action is legal but blocked by missing data — 履歴書 with no date of birth. `details.fields` names what is missing |
 | `upstream_unavailable` | 503 | Anthropic or Neon could not complete the call, including exhausted model credits. **Always retryable, and nothing was mutated by that call**. For exhausted credits, `details.reason` is `credits_exhausted` and `message` explains the pause (`12` §9) |
 | `internal` | 500 | Unhandled. Logged with an ID that is returned in `message` |

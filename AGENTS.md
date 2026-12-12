@@ -139,6 +139,23 @@ seven-function seam · BudouX for Japanese segmentation · jsdiff for diffing ·
   photo are the things the author can remove for good; deleted interview entries and omitted questions are stamped and kept (`docs/04` §3.15, §3.16).
   This is correct for one user and becomes wrong at the second: account deletion that actually
   deletes is a gate before the second invite (`08` §6, `13` §8).
+- **A native select is `Select` from `src/client/components/ui.tsx`**, which owns the control height
+  Chrome does not give one; a raw `<select>` fails `npm run lint` (`06`, 2026-12-12).
+- **A race no route named is a `409`, never a `500`.** `errorResponse` maps any unique violation to
+  `conflict`; a route that knows its race still answers better with `violatesUnique` (`06`, 2026-12-12).
+
+**What enforces each rule** (kept by `correct`: when a correction repeats, add the rule here and
+enforce it at the highest level that holds; drop a row once its mistake cannot happen). Rules above
+with no row are enforced by review only, so far.
+
+| Rule | Enforced by |
+| --- | --- |
+| Every query filters by `user_id` | a test (see the rule) |
+| A fact's employer through `effectiveEmployerId` | `npm run check:attribution` |
+| Every design value from `@theme` | `npm run lint` (`scripts/check-design-tokens.mjs`) |
+| A native select is `Select` | `npm run lint`, rule `no-raw-select` |
+| Every route through `routes(app)` | the route enumeration test |
+| A race no route named is a `409` | `errorResponse` in `src/server/http/errors.ts`, `tests/error-response.test.ts` |
 
 **Document ownership — do not violate this.**
 The planning template owns the structure of `docs/01`–`06` and any Tier 2 files it triggers. It is

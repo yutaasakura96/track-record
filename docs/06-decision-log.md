@@ -8838,3 +8838,34 @@ part of this.
   with every outcome figure kept. Every version is clean on `npm run check:attribution`. A full
   rewrite goes through the Track Record connector, never the app's Generate, which bills the API.
 - **Verified:** `tests/career-story.test.ts`.
+
+### [2026-12-12] Two repeated mistakes made impossible: a raw select, and a race answered with a 500
+
+Found by reading this repo's own fixes (agentic-setup's `correct` skill): a class counts once it has
+happened twice, and each is fixed at the highest level that holds.
+
+- **A native select without the control height, fixed three times** (dabdfbb, b7000ce, 183e5c6, all
+  2026-09-22/23), each by adding `min-h-control` to one hand-written select class, with five such
+  class strings still in the client. **Decision:** `Select` in `src/client/components/ui.tsx` is the
+  one native select and owns the height (`height="form"`, 36px, or `"inline"`, 28px); all eleven
+  selects use it, and `npm run lint` refuses a raw `<select>` elsewhere (`no-raw-select` in
+  `scripts/check-design-tokens.mjs`, whose error names `Select`). The look stays each caller's class,
+  where its variants already live. **Verified:** the rule fails on `record.tsx` as it was before
+  dabdfbb; on the demo record the import panel's selects and the step picker measure 36, 36 and 28px
+  before and after, and the import panel's screenshot is byte-identical.
+- **Two simultaneous writes answered with a 500, fixed three times** (c9e9f76, 3d47940, #175), each by
+  naming one route's unique index with `violatesUnique` after it had answered 500. Twenty-three unique
+  indexes exist and six call sites name theirs. **Decision:** `errorResponse` answers any unique
+  violation no route named with `409 conflict`, "This changed in another request at the same moment.
+  Reload and try again.", and logs the index name (schema, never content) as
+  `unhandled_unique_violation`. A route that knows its race still answers better, as #175 did by
+  making both requests succeed; this is the floor under the rest. **Rejected:** mapping every
+  database error to 409 (a deadlock or a dropped connection is not a conflict). **Verified:**
+  `tests/error-response.test.ts`, which fails with the mapping removed; and #175's route as it was
+  before that fix, under its own concurrency test, answers `[200, 500]` without this and `[200, 409]`
+  with it.
+- **Looked at and left:** a failed request not shown on screen (twelve fixes) all landed on
+  2026-09-22 with `ReadFailure` and `readFailureText`, and none has recurred, so the structure already
+  holds. The Japanese and English render rules are product rules, enforced by the render validators
+  and `check:attribution`.
+
