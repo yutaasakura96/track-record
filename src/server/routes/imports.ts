@@ -502,8 +502,9 @@ export function registerImportRoutes(app: Hono<AppEnv>) {
   });
 
   /**
-   * Ends the review. Backs both `Finish review` in the header and
-   * `Add N facts to record` in the footer — one action, two affordances.
+   * Ends the review. Backs the finish button in the header and the one in the
+   * footer, which carry one label (`Done` or `Finish later`, #217) — one action,
+   * two affordances.
    * Idempotent: it is a one-click action on a screen where a double-click is
    * likely.
    */

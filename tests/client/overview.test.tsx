@@ -1226,7 +1226,8 @@ describe("an overview a write has made untrue", () => {
     expect(within(await nextStep()).getByRole("heading").textContent).toBe("Wait for the first facts");
 
     await user.click(within(await nextStep()).getByRole("link", { name: "Open review" }));
-    await user.click(await screen.findByRole("button", { name: "Add 1 facts to record" }));
+    // The rail's finish button; the header's carries the same label (issue #217).
+    await user.click(within(await screen.findByRole("complementary")).getByRole("button", { name: /^(Done|Finish later)$/ }));
     await waitFor(() => expect(pathname()).toBe("/"));
     expect(api.writes()).toEqual([`POST /api/imports/${IMPORT}/finish`]);
 

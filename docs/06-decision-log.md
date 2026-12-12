@@ -8838,3 +8838,21 @@ part of this.
   with every outcome figure kept. Every version is clean on `npm run check:attribution`. A full
   rewrite goes through the Track Record connector, never the app's Generate, which bills the API.
 - **Verified:** `tests/career-story.test.ts`.
+
+### [2026-12-12] One label for finishing a review, and a found-nothing import says so
+
+- **Context:** the UX audit (#216, #217). Fact Review's two finish buttons are one call
+  (`POST /api/imports/:id/finish`, which only counts and returns), but read `Finish review` in the
+  header and `Add N facts to record`, `Nothing accepted yet` or `Done` in the footer, sometimes two
+  of these at once. "Add N facts to record" promised a commit that does not exist: every accept and
+  reject is saved as it is made. And an import that failed with `no_facts_extracted` said both
+  "this import stopped before it finished. Press Retry to read the rest." and "No facts could be
+  extracted from this document."
+- **Decision:** both buttons take their label from `finishLabel()`: `Done` when no fact is open,
+  `Finish later` while facts are open or still being found. A failed or empty import has nothing to
+  finish: the footer button is left out and the header links `Back to Documents`. The `Next:` line
+  of a failed import branches on the error code, as the failure card already did, and Retry is
+  labelled for what it does: `Read it again`, `Retry from section N`, or `Retry`.
+- **Unchanged:** a failed import still never reads as a finished one. "Nothing was found to review",
+  the words of a finished import with no facts, stays its own case, and no failure says to finish.
+- **Verified:** `tests/client/fact-review.test.tsx`, and on the verify instance.

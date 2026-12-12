@@ -108,6 +108,7 @@ export function FactReview() {
         resolvedCount={resolved.length}
         total={items.length}
         sorted={isSorted(items)}
+        label={finishLabel(items, isImportRunning(status.data.status))}
       />
       <div className="flex-1 min-h-0 flex">
         <SourcePane status={status.data} source={source.data} tree={tree} facts={items} />
@@ -133,6 +134,7 @@ function Header({
   resolvedCount,
   total,
   sorted,
+  label,
 }: {
   filename: string;
   /** Left out of the breadcrumb, not labelled, when the document has no project. */
@@ -142,9 +144,9 @@ function Header({
   total: number;
   /** Nothing here waits on the author: the importer accepted these facts. */
   sorted: boolean;
+  label: FinishLabel | null;
 }) {
   const failure = finish.failureAt("header");
-  const allResolved = total > 0 && resolvedCount === total;
 
   return (
     <header className="h-header shrink-0 flex items-center gap-10 px-20 bg-surface border-b border-border">
@@ -170,7 +172,7 @@ function Header({
           <span className="text-smaller text-text-dimmer">
             {total} {total === 1 ? "fact" : "facts"}, already in your record
           </span>
-        ) : (
+        ) : label === null ? null : (
           <>
             <span className="text-smaller text-text-dimmer">
               {resolvedCount} of {total} reviewed
@@ -178,10 +180,16 @@ function Header({
             <ProgressBar className="w-progress" value={total === 0 ? 0 : resolvedCount / total} />
           </>
         )}
-        {/* One action, two affordances — the footer button is the same call. */}
-        <Button variant={allResolved ? "primary" : "secondary"} onClick={() => void finish.run("header")}>
-          {sorted ? "Done" : "Finish review"}
-        </Button>
+        {/* One action, two affordances: the footer button is the same call, with the same label. */}
+        {label ? (
+          <Button variant={label === "Done" ? "primary" : "secondary"} onClick={() => void finish.run("header")}>
+            {label}
+          </Button>
+        ) : (
+          <Link to="/documents" className={BACK_LINK}>
+            Back to Documents
+          </Link>
+        )}
       </div>
     </header>
   );
@@ -199,6 +207,24 @@ const isSorted = (facts: Fact[]) =>
 const openFlags = (fact: Fact) => (fact.status === "rejected" ? [] : fact.flags.filter((flag) => !flag.checked));
 
 type FinishButton = "header" | "rail";
+
+/**
+ * The one label both finish buttons carry (issue #217). Every accept and reject
+ * is saved as it is made (`docs/09` Flow 2), so finishing only leaves: `Done`
+ * when nothing waits, `Finish later` when facts are still open or still being
+ * found. `null` when there is nothing to finish, a failed or empty import: the
+ * rail's button is hidden and the header goes back to Documents.
+ */
+export type FinishLabel = "Done" | "Finish later";
+export function finishLabel(facts: Pick<Fact, "status">[], running: boolean): FinishLabel | null {
+  if (running) return "Finish later";
+  if (facts.length === 0) return null;
+  return facts.some((f) => f.status === "candidate") ? "Finish later" : "Done";
+}
+
+/** The header's secondary button, as a link: Home's ghost style. */
+const BACK_LINK =
+  "motion-surface whitespace-nowrap border border-border-strong text-text-muted px-10 py-6 rounded-control text-smaller font-medium hover:bg-hover hover:text-text-secondary";
 type Finish = ReturnType<typeof useFinish>;
 
 /**
@@ -570,6 +596,7 @@ function FactRail({
   const shareable = accepted.filter((f) => f.disclosure !== "private" && f.provenance !== "generated").length;
   const priv = accepted.filter((f) => f.disclosure === "private").length;
   const needsPromotion = accepted.filter((f) => f.provenance === "generated").length;
+  const label = finishLabel(facts, running);
 
   const filters: [FactFilter, string][] = [
     ["all", `All ${facts.length}`],
@@ -650,7 +677,9 @@ function FactRail({
             : running
               ? "the facts found so far are already in your record. The rest of the document is still being read."
               : status.status === "failed" && open.length === 0
-                ? "this import stopped before it finished. Press Retry to read the rest."
+                ? status.error?.code === "no_facts_extracted"
+                  ? "nothing was found in this document. Press Read it again, or add what it describes with Quick capture."
+                  : "this import stopped before it finished. Press Retry to read the rest."
                 : facts.length === 0
                   ? "nothing was found to review."
                   : sorted
@@ -658,7 +687,7 @@ function FactRail({
                       ? `nothing is waiting. ${flagged.length} of these ${flagged.length === 1 ? "is" : "are"} flagged; check ${flagged.length === 1 ? "it" : "them"} when you want.`
                       : "nothing is waiting. Every fact here is in your record."
                     : open.length === 0
-                      ? "everything here is reviewed. Press Finish review."
+                      ? "everything here is reviewed. Press Done."
                       : `${open.length} fact${open.length === 1 ? "" : "s"} left to review.`}
         </NextStep>
         {open.length > 0 && !running ? <SortWaiting count={open.length} sort={sort} /> : null}
@@ -743,15 +772,11 @@ function FactRail({
             {failure}
           </p>
         ) : null}
-        <Button
-          variant="primary"
-          className="w-full"
-          disabled={accepted.length === 0}
-          disabledReason="Nothing accepted yet"
-          onClick={() => void finish.run("rail")}
-        >
-          {accepted.length === 0 ? "Nothing accepted yet" : sorted ? "Done" : `Add ${accepted.length} facts to record`}
-        </Button>
+        {label ? (
+          <Button variant="primary" className="w-full" onClick={() => void finish.run("rail")}>
+            {label}
+          </Button>
+        ) : null}
       </div>
     </aside>
   );
@@ -782,6 +807,13 @@ function NothingNewState({ status }: { status: ImportStatus }) {
   );
 }
 
+/** What Retry does, said on the button (issue #216): read the document again, or pick up where it stopped. */
+export function retryLabel(status: Pick<ImportStatus, "error" | "failedAtChunk">): string {
+  if (status.error?.code === "no_facts_extracted") return "Read it again";
+  if (status.failedAtChunk !== null) return `Retry from section ${status.failedAtChunk + 1}`;
+  return "Retry";
+}
+
 function FailedState({ status, onRetry, busy }: { status: ImportStatus; onRetry: () => void; busy: boolean }) {
   return (
     <div className="border border-border-control rounded-panel px-14 py-12">
@@ -798,7 +830,7 @@ function FailedState({ status, onRetry, busy }: { status: ImportStatus; onRetry:
       </p>
       <div className="mt-12">
         <Button onClick={onRetry} disabled={busy} disabledReason={busy ? "Retrying…" : undefined}>
-          Retry
+          {retryLabel(status)}
         </Button>
       </div>
     </div>

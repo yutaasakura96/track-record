@@ -10,6 +10,12 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import type { Employer, Fact, ImportStatus } from "~/client/api";
 import { mount, Refusal, toneOf, type Routes } from "./harness";
 
+/** The finish button in the header or at the foot of the rail: one action, one label (issue #217). */
+const finishIn = (where: "header" | "rail") =>
+  within(screen.getByRole(where === "header" ? "banner" : "complementary")).getByRole("button", {
+    name: /^(Done|Finish later)$/,
+  });
+
 const IMPORT = "imp-test-1";
 const DOCUMENT = "doc-test-1";
 
@@ -432,7 +438,7 @@ describe("the guide to this screen", () => {
     open(CANDIDATES.map((f) => ({ ...f, status: "accepted" as const })));
     await card("f-measured");
 
-    expect(screen.getByText("everything here is reviewed. Press Finish review.")).toBeTruthy();
+    expect(screen.getByText("everything here is reviewed. Press Done.")).toBeTruthy();
   });
 });
 
@@ -647,17 +653,24 @@ describe("the rail", () => {
     expect(screen.getByText("1 shareable")).toBeTruthy();
     expect(screen.getByText("1 private")).toBeTruthy();
     expect(screen.getByText("1 need promotion")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Add 3 facts to record" })).toBeTruthy();
+    expect(finishIn("header").textContent).toBe("Finish later");
     expect(screen.getByText("4 of 5 reviewed")).toBeTruthy();
   });
 
-  it("will not finish with nothing accepted, and says why", async () => {
-    open(CANDIDATES);
+  // Issue #217: one action, so one label on both buttons, whatever the state.
+  it.each([
+    ["facts still open", () => CANDIDATES, "Finish later"],
+    ["some open, some resolved", () => RESOLVED, "Finish later"],
+    ["everything resolved", () => CANDIDATES.map((f) => ({ ...f, status: "accepted" as const })), "Done"],
+    ["everything rejected", () => CANDIDATES.map((f) => ({ ...f, status: "rejected" as const })), "Done"],
+  ])("labels both finish buttons the same with %s", async (_case, facts, label) => {
+    open(facts());
     await card("f-measured");
 
-    const finish = screen.getByRole("button", { name: "Nothing accepted yet" }) as HTMLButtonElement;
-    expect(finish.disabled).toBe(true);
-    expect(finish.title).toBe("Nothing accepted yet");
+    expect(finishIn("header").textContent).toBe(label);
+    expect(finishIn("rail").textContent).toBe(label);
+    expect((finishIn("rail") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText(/facts to record|Nothing accepted yet|Finish review/)).toBeNull();
   });
 
   it("filters to facts to review and to reviewed ones, with counts that match the cards", async () => {
@@ -703,21 +716,21 @@ describe("the rail", () => {
     });
     await card("f-open");
 
-    await user.click(screen.getByRole("button", { name: "Add 3 facts to record" }));
+    await user.click(finishIn("rail"));
 
     await waitFor(() => expect(pathname()).toBe("/"));
     expect(api.writes()).toEqual([`POST /api/imports/${IMPORT}/finish`]);
   });
 
-  it.each(["Add 3 facts to record", "Finish review"])(
-    "says so beside %s when finishing is refused, and stays",
+  it.each(["rail", "header"] as const)(
+    "says so beside the %s button when finishing is refused, and stays",
     async (button) => {
       const { api, user, pathname } = open(RESOLVED, {
         routes: { [`POST /api/imports/${IMPORT}/finish`]: new Refusal(409, "conflict", "This import is still running.") },
       });
       await card("f-open");
 
-      const pressed = screen.getByRole("button", { name: button });
+      const pressed = finishIn(button);
       await user.click(pressed);
 
       const alert = await screen.findByRole("alert");
@@ -732,9 +745,9 @@ describe("the rail", () => {
   );
 
   it.each([
-    ["Add 3 facts to record", "Finish review"],
-    ["Finish review", "Add 3 facts to record"],
-  ])("keeps one refusal: pressing %s and then %s says only the second reason, beside it", async (first, second) => {
+    ["rail", "header"],
+    ["header", "rail"],
+  ] as const)("keeps one refusal: pressing the %s button and then the %s one says only the second reason, beside it", async (first, second) => {
     const reasons = ["This import is still running.", "This import is already finished."];
     let call = 0;
     const { api, user } = open(RESOLVED, {
@@ -744,10 +757,10 @@ describe("the rail", () => {
     });
     await card("f-open");
 
-    await user.click(screen.getByRole("button", { name: first }));
+    await user.click(finishIn(first));
     expect((await screen.findByRole("alert")).textContent).toBe(reasons[0]);
 
-    const pressed = screen.getByRole("button", { name: second });
+    const pressed = finishIn(second);
     await user.click(pressed);
 
     await waitFor(() => expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual([reasons[1]]));
@@ -802,7 +815,7 @@ describe("import states", () => {
 
     expect(await screen.findByText("This import stopped before it finished.")).toBeTruthy();
     expect(screen.getByText(/Retrying picks up at section 3; everything before it is kept\./)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Retry from section 3" }));
 
     await waitFor(() => expect(api.writes()).toEqual([`POST /api/imports/${IMPORT}/retry`]));
   });
@@ -824,7 +837,33 @@ describe("import states", () => {
       await screen.findByText(/this import stopped before it finished\. Press Retry to read the rest\./),
     ).toBeTruthy();
     expect(screen.queryByText(/nothing was found to review/)).toBeNull();
-    expect(screen.queryByText(/Press Finish review/)).toBeNull();
+    expect(screen.queryByText(/Press Done/)).toBeNull();
+  });
+
+  // Issue #216: extraction that ran to the end and found nothing is not an
+  // interruption, and nothing on the screen may say there is a rest to read.
+  it("says nothing was found, once, when extraction found no facts", async () => {
+    const { api, user } = open([], {
+      status: {
+        status: "failed",
+        candidatesExtracted: 0,
+        error: { code: "no_facts_extracted", message: "Nothing in this document read as a fact." },
+        failedAtChunk: null,
+      },
+      routes: { [`POST /api/imports/${IMPORT}/retry`]: status({ status: "queued" }) },
+    });
+
+    expect(await screen.findByText("No facts could be extracted from this document.")).toBeTruthy();
+    expect(screen.getByText(/nothing was found in this document\. Press Read it again, or add what it describes with Quick capture\./)).toBeTruthy();
+    expect(screen.queryByText(/stopped before it finished/)).toBeNull();
+    expect(screen.queryByText(/read the rest/)).toBeNull();
+    // Nothing to finish: the rail has no button, the header goes back to Documents.
+    expect(within(screen.getByRole("complementary")).queryByRole("button", { name: /Done|Finish later/ })).toBeNull();
+    expect(within(screen.getByRole("banner")).getByRole("link", { name: "Back to Documents" }).getAttribute("href")).toBe("/documents");
+    expect(screen.queryByText(/of 0 reviewed/)).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Read it again" }));
+    await waitFor(() => expect(api.writes()).toEqual([`POST /api/imports/${IMPORT}/retry`]));
   });
 
   it("says a re-import with nothing changed has nothing to review", async () => {
@@ -1079,8 +1118,8 @@ describe("an import whose facts were accepted on arrival (issue #57)", () => {
 
     expect(screen.getByText("3 facts, already in your record")).toBeTruthy();
     expect(screen.queryByText(/reviewed$/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Finish review" })).toBeNull();
-    expect(screen.getAllByRole("button", { name: "Done" }).length).toBeGreaterThan(0);
+    expect(finishIn("header").textContent).toBe("Done");
+    expect(finishIn("rail").textContent).toBe("Done");
     // Nothing to review, so neither review pill; what is flagged has one.
     expect(screen.queryByRole("button", { name: /^To review/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Reviewed/ })).toBeNull();
@@ -1306,7 +1345,7 @@ describe("facts still waiting from before automatic acceptance (issue #57)", () 
     const waiting = await card("f-attested");
 
     expect(within(waiting).getByRole("button", { name: "Accept" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Finish review" })).toBeTruthy();
+    expect(finishIn("header").textContent).toBe("Finish later");
     expect(screen.getByText("0 of 4 reviewed")).toBeTruthy();
   });
 });

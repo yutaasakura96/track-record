@@ -110,7 +110,7 @@ right rail, decided one at a time.
 
 | Region | Spec |
 |---|---|
-| Header (46px) | Breadcrumb `Documents / <project> · <filename>`, `Documents` linking to Screen 8 (filename in a mono chip). A document filed under no project reads `Documents / <filename>`: the project and its `·` are left out, not labelled `No project` · right: `N of M reviewed` + 96×4px progress bar + **Finish review** (primary; secondary-styled until all facts are resolved) |
+| Header (46px) | Breadcrumb `Documents / <project> · <filename>`, `Documents` linking to Screen 8 (filename in a mono chip). A document filed under no project reads `Documents / <filename>`: the project and its `·` are left out, not labelled `No project` · right: `N of M reviewed` + 96×4px progress bar + the finish button, labelled as the footer's (below): **Done** (primary) when nothing is open, **Finish later** (secondary) while facts are open or still being found. With nothing to finish (a failed or empty import) it is a ghost link `Back to Documents` |
 | Source pane (flex) | 34px label strip: `Source document · N words · imported <relative time>` · right: the `Rendered` / `Source` control, a `Contents` button while the contents column is hidden, and `N passages marked`. Below: the contents column (212px) and the document, 740px measure, centred, `text-body` |
 | Fact rail (412px) | Fixed right column, `surface`, left border `border`. Header + scrolling card list + summary footer |
 
@@ -180,10 +180,12 @@ it is one line, `How to review` and a bare `Show`.
 that applies: `Next: wait for the first facts. They appear here as they are found.` while the
 import is `queued` or `extracting` and has no fact yet;
 `Next: review the facts found so far while the rest of the document is read.` while it is still
-being read; `Next: this import stopped before it finished. Press Retry to read the rest.` for a
-`failed` import with no fact left to review, whether none was found or every one found is reviewed:
-a failed import never says nothing was found, and never says to finish;
-`Next: nothing was found to review.` for a finished import with no facts; `Next: everything here is reviewed. Press Finish review.` when none is left;
+being read; for a `failed` import with no fact left to review,
+`Next: nothing was found in this document. Press Read it again, or add what it describes with Quick capture.`
+when its error is `no_facts_extracted` (the card below says the same, #216), and otherwise
+`Next: this import stopped before it finished. Press Retry to read the rest.`: a failed import
+never reads as a finished one, and never says to finish;
+`Next: nothing was found to review.` for a finished import with no facts; `Next: everything here is reviewed. Press Done.` when none is left;
 `Next: N facts left to review.` otherwise.
 
 **Extraction progress** is pinned between the header and the card list while the import is `queued`
@@ -256,7 +258,10 @@ cards use `card-recessed` with a large low-opacity padlock watermark at bottom-r
 use the lifted elevation with a tone-matched ring.
 
 **Footer:** legend — `N shareable` (green) · `N private` (grey) · `N need promotion` (amber). Then a
-full-width primary button: `Add N facts to record`, disabled reading `Nothing accepted yet` at zero.
+full-width primary button carrying the header's label, from one function (#217): `Done` when no fact
+is open, `Finish later` while facts are open or still being found. Every accept and reject is saved as
+it is made, so the button only leaves the review; it never says it adds facts. A failed or empty import
+has nothing to finish, and the button is left out.
 
 ### After automatic acceptance · 2026-10-08, #57
 
@@ -265,12 +270,12 @@ A sorted import changes the words of a review for the words of a record:
 
 | Where | Reviewed by hand | Sorted |
 |---|---|---|
-| Header, right | `N of M reviewed`, the progress bar, **Finish review** | `N facts, already in your record` and **Done**. No progress bar: nothing is in progress |
+| Header, right | `N of M reviewed`, the progress bar, **Finish later** or **Done** | `N facts, already in your record` and **Done**. No progress bar: nothing is in progress |
 | Rail title | `Candidate facts` | `Facts`, whenever no candidate is left |
 | `Next:` line | as above | `Next: nothing is waiting. N of these are flagged; check them when you want.`, or with none flagged `Next: nothing is waiting. Every fact here is in your record.` While the document is still being read: `Next: the facts found so far are already in your record. The rest of the document is still being read.` |
 | Filter pills | `All` · `To review` · `Reviewed` | `All`, and `Flagged N` while any fact has an open flag. `To review` and `Reviewed` are left out |
 | Extraction progress, last sentence | `You can review the facts already found.` | `The facts already found are in your record.` |
-| Footer button | `Add N facts to record` | `Done` |
+| Footer button | `Finish later` or `Done`, as the header | `Done` |
 
 **The accepted card.** Collapsed as before: icon, claim, the mono `ACCEPTED · MEASURED · RESTRICTED`
 line. Then, in this order:
@@ -319,10 +324,10 @@ words.`
 |---|---|
 | **Loading (extracting)** | Document renders immediately; the rail shows the extraction progress block pinned above the cards (Shared chrome), and cards appear as they are found. Extraction is visibly incremental |
 | **Zero facts extracted** | Rail shows a failure, not an empty success: *"No facts could be extracted from this document."* Actions: retry, or capture manually. Document is retained |
-| **Nothing new (re-import)** | A re-import that is `ready` with zero candidates, version 2 or later. Two causes, both a success and never the failure above (Flow 4). **No changed text** (zero chunks): the rail's card list shows one bordered block: `Nothing new to review` (row, strong) and *"vN adds no new or changed passages since vN−1, so there was nothing to extract. Your record is unchanged."* (smaller, dim). The wording avoids "no changes" because a version that only removes text also lands here. **Only repeats** (chunks ran, every candidate suppressed): the same block, with *"Everything in the changed passages of vN is already in your record (N facts), so there is nothing new to review. Your record is unchanged."* No actions in either; `Finish review` and the footer keep their zero states |
+| **Nothing new (re-import)** | A re-import that is `ready` with zero candidates, version 2 or later. Two causes, both a success and never the failure above (Flow 4). **No changed text** (zero chunks): the rail's card list shows one bordered block: `Nothing new to review` (row, strong) and *"vN adds no new or changed passages since vN−1, so there was nothing to extract. Your record is unchanged."* (smaller, dim). The wording avoids "no changes" because a version that only removes text also lands here. **Only repeats** (chunks ran, every candidate suppressed): the same block, with *"Everything in the changed passages of vN is already in your record (N facts), so there is nothing new to review. Your record is unchanged."* No actions in either; the header reads `Back to Documents` and the footer has no button |
 | **Repeats suppressed** | Whenever `candidatesSuppressed` is above zero, the rail header carries a faint line under the description, beside the discarded-quote line: *"N candidates repeated facts already in your record and were not offered again."* A count, never which facts |
-| **Extraction failed** | Same shape, with the reason. The import is not discarded |
-| **All resolved** | `Finish review` becomes primary. Rail shows the summary |
+| **Extraction failed** | Same shape, with the reason. The import is not discarded. Its button says what it does: `Read it again` when nothing was found (`no_facts_extracted`), `Retry from section N` when it stopped at a chunk, otherwise `Retry` |
+| **All resolved** | Both finish buttons read `Done`, primary. Rail shows the summary |
 
 ---
 
