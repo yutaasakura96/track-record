@@ -625,7 +625,7 @@ function AtAGlance({
       about={RECORD.about}
       action={
         <Link to="/record" className={`shrink-0 ${QUIET}`}>
-          Open career timeline
+          Open your record
         </Link>
       }
     >

@@ -279,5 +279,5 @@ export function businessLineWarnings(spec: Pick<RenderSpec, "kind" | "employers"
   if (spec.kind !== "shokumu_keirekisho") return [];
   return spec.employers
     .filter((e) => !e.businessLineJa?.trim())
-    .map((e) => `${e.name} has no 事業内容 line, so the 職務経歴書 prints none under it. Add one to the employer on the career timeline.`);
+    .map((e) => `${e.name} has no 事業内容 line, so the 職務経歴書 prints none under it. Add one to the employer on the Record.`);
 }

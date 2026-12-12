@@ -23,20 +23,32 @@ import { Mono, SegmentedControl } from "./ui";
  * A row earns its place when its route exists. `to` is what makes it navigable
  * and what makes exactly one row active, so the two cannot drift apart.
  */
-const NAV: { label: string; to: string; counts?: "openCandidates" | "openFlags" | "goneQuiet" }[] = [
+type NavRow = {
+  label: string;
+  to: string;
+  counts?: "openCandidates" | "openFlags" | "goneQuiet";
+  /** Other paths this row stands for, so exactly one row is active on them. */
+  also?: string[];
+};
+
+const NAV: NavRow[] = [
   { label: "Home", to: "/" },
-  // Issue #113 renamed the record screen; its path stays.
-  { label: "Career timeline", to: "/record" },
-  { label: "Skills", to: "/skills" },
-  { label: "Documents", to: "/documents", counts: "openCandidates" },
+  // Issue #212: the Career timeline, the Career record and Skills were three
+  // rows for one record. The Record holds all three; the career record stays
+  // as its read-only "one document" view, and /skills opens the Record's section.
+  { label: "Record", to: "/record", also: ["/master", "/skills"] },
+  // The files facts are read from. "Documents" also meant the outputs on Home (#212).
+  { label: "Imported files", to: "/documents", counts: "openCandidates" },
   // Issue #57: what the importer flagged, and everything it accepted.
   { label: "Flagged", to: "/flagged", counts: "openFlags" },
-  // Issue #112 renamed the master document; its path stays.
-  { label: "Career record", to: "/master" },
   // Issue #70: the jobs applied for. It took the Tailored résumés row, and
   // each of those résumés is inside its application.
   { label: "Applications", to: "/applications", counts: "goneQuiet" },
 ];
+
+/** A row is active on its own path, under it (Applications' pages), or on a path it stands for. */
+const isActive = (item: NavRow, path: string) =>
+  path === item.to || (item.to !== "/" && path.startsWith(`${item.to}/`)) || (item.also ?? []).includes(path);
 
 /**
  * `1,085 facts to sort`: the count with its unit, so it cannot be read as
@@ -70,7 +82,7 @@ export function Sidebar({ name }: { name: string }) {
       <ul className="p-10 grid gap-2">
         {NAV.map((item) => {
           // An application's own page and Add a job are under Applications.
-          const active = path === item.to || (item.to !== "/" && path.startsWith(`${item.to}/`));
+          const active = isActive(item, path);
           return (
             <li key={item.label}>
               <Link
@@ -149,8 +161,12 @@ export function MenuSheet({ id, onClose }: { id: string; onClose: () => void }) 
   const capture = useOverview().data?.isEmpty === false;
   const rows = [
     ...NAV.filter((item) => item.to === "/applications"),
-    ...(capture ? [{ label: "Quick capture", to: "/capture" }] : []),
-    ...NAV.filter((item) => item.to !== "/applications"),
+    ...(capture ? [{ label: "Quick capture", to: "/capture" } as NavRow] : []),
+    // Skills is a section of the Record on a desktop, but one of the parts that
+    // work on a phone, where the Record does not: it keeps its own row here (#212).
+    ...NAV.filter((item) => item.to !== "/applications").flatMap((item) =>
+      item.to === "/record" ? [{ ...item, also: ["/master"] }, { label: "Skills", to: "/skills" } as NavRow] : [item],
+    ),
   ];
   return (
     <nav
@@ -160,7 +176,7 @@ export function MenuSheet({ id, onClose }: { id: string; onClose: () => void }) 
     >
       <ul className="p-10 grid gap-2">
         {rows.map((item) => {
-          const active = path === item.to || (item.to !== "/" && path.startsWith(`${item.to}/`));
+          const active = isActive(item, path);
           return (
             <li key={item.label}>
               <Link

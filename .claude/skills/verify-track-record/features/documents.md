@@ -13,7 +13,7 @@ Nothing is extracted in place.
 
 ## How to get to it (user POV)
 
-- The navigation link "Documents".
+- The navigation link "Imported files" (it was "Documents" until #212).
 - The Home screen's next steps, when an import is waiting.
 
 ## Driving it with npm run verify

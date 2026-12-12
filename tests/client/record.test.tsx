@@ -18,6 +18,7 @@ import type { Certification, Education, Employer, Project, RenderInclusion, Role
 import type { CareerTimeline } from "~/shared/career-timeline";
 import { currentMonth } from "~/shared/calendar";
 import { mount, Refusal, toneOf, type Routes } from "./harness";
+import type { MasterDocument, MasterFact } from "~/shared/master-document";
 
 const UNREACHABLE = () => {
   throw new TypeError("Failed to fetch");
@@ -97,6 +98,45 @@ const exactly = (text: string) => (_: string, element: Element | null) =>
 /** Between Bristel's end and Qorvane's start: April 2017 to March 2021. */
 const GAP = { after: "2017-03", before: "2021-04", from: "2017-04", to: "2021-03", months: 48 };
 
+/** The career record the Record reads each job's achievements from (#212). Invented. */
+const achievement = (over: Partial<MasterFact> = {}): MasterFact => ({
+  id: "fct-test-ledger",
+  claim: "Cut the zentrel ledger close from five days to two",
+  provenance: "measured",
+  disclosure: "public",
+  technologies: [],
+  flags: [],
+  source: { importId: "sdv-test-1", filename: "qorvane-notes.md", lineNumber: 4 },
+  used: true,
+  ...over,
+});
+const MASTER: MasterDocument = {
+  language: "en",
+  builtAt: "2026-12-01T00:00:00.000Z",
+  subjectName: "Rin Tamaki",
+  counts: { facts: 2, usable: 1, private: 1, generated: 0, keptOut: 1, flags: 0, waiting: 0, years: 3 },
+  employers: [
+    {
+      id: "emp-test-qorvane",
+      name: "Qorvane KK",
+      alternateName: null,
+      industry: null,
+      startedOn: "2022-04-01",
+      endedOn: null,
+      roles: [],
+      projects: [],
+      facts: [
+        achievement(),
+        achievement({ id: "fct-test-oncall", claim: "Ran the on-call rotation", provenance: "attested", disclosure: "private", source: null }),
+      ],
+    },
+  ],
+  independent: { projects: [], facts: [] },
+  educations: [],
+  certifications: [],
+};
+const NO_SKILLS = { groups: [], candidates: [], printable: [] };
+
 const open = (
   routes: Routes = {},
   employers: Employer[] = [QORVANE],
@@ -112,6 +152,8 @@ const open = (
     "GET /api/certifications": { items: rows.certifications ?? [] },
     "GET /api/render-inclusions": { items: inclusions },
     "GET /api/career-timeline": NO_COUNTS,
+    "GET /api/master-document": MASTER,
+    "GET /api/skills/curation": NO_SKILLS,
     ...routes,
   });
 
@@ -138,10 +180,11 @@ const reportedBesideSave = (form: HTMLElement, alert: HTMLElement) =>
 /* ------------------------------------------------------------------ layout */
 
 describe("the timeline", () => {
-  it("is titled Career timeline and links to the profile form", async () => {
+  it("is titled Record, links to the profile form and to the record as one document", async () => {
     open();
 
-    await screen.findByRole("heading", { name: "Career timeline", level: 1 });
+    await screen.findByRole("heading", { name: "Record", level: 1 });
+    expect(screen.getByRole("link", { name: "Read it as one document" }).getAttribute("href")).toBe("/master");
     const profile = await screen.findByRole("region", { name: "Profile" });
     expect(within(profile).getByText("Rin Tamaki")).toBeTruthy();
     expect(profile.textContent).toContain("玉木 凛");
@@ -638,6 +681,62 @@ describe("editing an employer", () => {
 
     await waitFor(() => expect(api.writes()).toEqual([PATCH_ROLE]));
     expect(api.bodyOf("PATCH", "/api/roles/role-test-lead")).toMatchObject({ employerId: QORVANE.id, startedOn: "2023-04-01" });
+  });
+});
+
+/* ------------------------------------------------------------ achievements */
+
+// Issue #212: an achievement is changed where it is read, under its job.
+describe("a job's achievements", () => {
+  it("folds them under the job, then lists each with what it means for the documents", async () => {
+    const { user } = open();
+    const qorvane = await card();
+    const toggle = await within(qorvane).findByRole("button", { name: "Achievements: 2" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+
+    expect(within(qorvane).getByText("Cut the zentrel ledger close from five days to two")).toBeTruthy();
+    expect(within(qorvane).getByText("Ran the on-call rotation")).toBeTruthy();
+    expect(within(qorvane).getByText("Kept out: private")).toBeTruthy();
+  });
+
+  it("rewords one, makes it readable by anyone, and saves only what changed", async () => {
+    const { api, user } = open({ "PATCH /api/facts/fct-test-oncall": achievement({ id: "fct-test-oncall" }) });
+    const qorvane = await card();
+    await user.click(await within(qorvane).findByRole("button", { name: "Achievements: 2" }));
+    await user.click(within(qorvane).getByRole("button", { name: "Edit: Ran the on-call rotation" }));
+
+    const words = within(qorvane).getByLabelText("What you did");
+    await user.clear(words);
+    await user.type(words, "Ran the platform on-call rotation for a year");
+    await user.selectOptions(within(qorvane).getByLabelText("Who may read it"), "public");
+    // Added by hand: there is no passage to state a number, so that choice is not offered.
+    expect(within(within(qorvane).getByLabelText("Is it stated in the source?")).queryByRole("option", { name: "Yes, with a number" })).toBeNull();
+    expect(within(qorvane).getByText("Added by hand")).toBeTruthy();
+    await user.click(within(qorvane).getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(api.writes()).toEqual(["PATCH /api/facts/fct-test-oncall"]));
+    expect(api.bodyOf("PATCH", "/api/facts/fct-test-oncall")).toEqual({
+      claim: "Ran the platform on-call rotation for a year",
+      disclosure: "public",
+    });
+  });
+
+  it("links an imported one to its passage, and rejects it from the same place", async () => {
+    const { api, user } = open({ "POST /api/facts/fct-test-ledger/reject": achievement({ id: "fct-test-ledger" }) });
+    const qorvane = await card();
+    await user.click(await within(qorvane).findByRole("button", { name: "Achievements: 2" }));
+    await user.click(within(qorvane).getByRole("button", { name: "Edit: Cut the zentrel ledger close from five days to two" }));
+
+    const source = within(qorvane).getByRole("link", { name: "See it in qorvane-notes.md" });
+    expect(source.getAttribute("href")).toBe("/imports/sdv-test-1?fact=fct-test-ledger");
+    await user.click(within(qorvane).getByRole("button", { name: "Reject" }));
+    await waitFor(() => expect(api.writes()).toEqual(["POST /api/facts/fct-test-ledger/reject"]));
+  });
+
+  it("holds the skills as a section of its own", async () => {
+    open();
+    expect(await screen.findByRole("region", { name: "Skills" })).toBeTruthy();
   });
 });
 

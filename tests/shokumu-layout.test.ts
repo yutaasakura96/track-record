@@ -241,7 +241,7 @@ describe("事業内容 (issue #177)", () => {
   it("warns, for a 職務経歴書 alone, about each employer with no line", () => {
     const spec = { kind: "shokumu_keirekisho" as const, employers: [employer({ businessLineJa: "国内向け物流事業" }), employer({ id: "f", name: "架空商事株式会社", businessLineJa: "  " })] };
     expect(businessLineWarnings(spec)).toEqual([
-      "架空商事株式会社 has no 事業内容 line, so the 職務経歴書 prints none under it. Add one to the employer on the career timeline.",
+      "架空商事株式会社 has no 事業内容 line, so the 職務経歴書 prints none under it. Add one to the employer on the Record.",
     ]);
     expect(businessLineWarnings({ ...spec, kind: "english_resume" })).toEqual([]);
   });

@@ -15,9 +15,14 @@ Three screens carry v1. All values referenced here are defined in `05-design-sys
 ## Shared chrome
 
 **Sidebar** — 212px, `surface`, right border `border`. App mark + wordmark at 46px height. Nav
-rows: Home, Career timeline, Skills, Documents, Flagged, Career record, Applications. Applications
-replaced Tailored résumés in #70; Career timeline took the Record row in #113, its path `/record`
-kept. There is no separate Imports row: imports are versions of a
+rows: Home, Record, Imported files, Flagged, Applications (#212). Applications replaced Tailored
+résumés in #70. **Record** (`/record`) is one screen for the whole record: the Career timeline,
+each job's achievements editable in place, and Skills as its last section; the career record
+(`/master`) is its read-only "one document" view, reached from the Record's header (`Read it as one
+document`) and Home's card, and Record's row is active on both. `/skills` stays a screen of its own
+for the phone, where the Record asks for a wider window, and the phone menu keeps a Skills row.
+**Imported files** (`/documents`) is what was `Documents`, renamed so that no two places share a
+word: Home's `Your career documents` are the outputs. There is no separate Imports row: imports are versions of a
 document and are listed on Screen 8.
 Active row: `bg hover`, `color text`, weight 500. An inactive row is `text-muted`. Footer: 22px
 circular avatar, name, and the literal label `Personal record` — the single-user posture stated in
@@ -798,7 +803,22 @@ so the frame does not change under a first-time author; it carries no note and n
 
 ---
 
-## Screen 4 — Career timeline
+## Screen 4 — Record (was Career timeline)
+
+**One screen for the record, 2026-12-12 (#212).** Titled `Record`, with `Read it as one document`
+(to Screen 10) in its header. Everything below is as it was, and two things are added:
+
+- **Each job's achievements, editable in place.** Under each employer card's roles and projects, a
+  quiet toggle `Achievements: N` (`aria-expanded`) opens the job's accepted achievements, project by
+  project, from the career record's own read. Each line is the claim and, when it is not plainly
+  printable, its status in words (`docs/10` #214 wording: `In your documents, client unnamed`,
+  `Kept out: not confirmed`, `Kept out: private`), with `Edit` (`Edit: <claim>`). Edit opens a form
+  in place: `What you did` (the claim), `Who may read it`, `Is it stated in the source?` (no `Yes,
+  with a number` for one added by hand), `Job`, the passage's link `See it in <file>` (or `Added by
+  hand`), and `Reject`, `Cancel`, **`Save`**, which sends only what changed. Achievements under no
+  job are listed the same way after the independent projects, as `Achievements under no job`.
+- **Skills**, as the screen's last section (`id="skills"`): the curation that was Screen 11's page,
+  unchanged.
 
 **Renamed and laid out again 2026-10-19 (#113).** It was `Your record`, five separate lists. The
 five hand-entered entity types are still on one screen: employers, roles, projects, education and

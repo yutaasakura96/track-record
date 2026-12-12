@@ -253,7 +253,7 @@ export function FilledFromRecord({
         <>
           , and {filled.timeline} from your{" "}
           <Link to="/record" className={QUIET}>
-            Career timeline
+            Record
           </Link>
         </>
       ) : null}

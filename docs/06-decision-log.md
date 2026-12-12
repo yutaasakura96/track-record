@@ -8937,3 +8937,24 @@ part of this.
   there are months of rows; the cost line beside the buttons (#208) says what they spend on.
 - **Verified:** `tests/usage.test.ts` (every seam function counted, failures swallowed, per user and
   per month), `tests/client/connected-apps.test.tsx`.
+
+### [2026-12-12] One Record: the timeline, each job's achievements in place, and Skills
+
+- **Supersedes** the navigation of #112 (Career record), #113 (Career timeline) and #114 (Skills),
+  each of which stands as a screen; not their contents.
+- **Context:** #212. One record was three sidebar rows, and no row edited an achievement: an
+  imported one was changed inside the import review of its source document, a hand-added one on
+  Quick capture, and the Career record said "it cannot be edited here". `Documents` (imported files)
+  sat beside Home's `Your career documents` (outputs).
+- **Decision:** the sidebar is Home, Record, Imported files, Flagged, Applications. Record (`/record`)
+  is the timeline with each job's achievements folded under it and editable in place (words, who
+  may read it, whether the source states it, the job, Reject), and Skills as its last section. Edits
+  go through the fact endpoints the review cards use; nothing on the server changed.
+- **Kept, deliberately:** `/master` as the read-only "one document" view, with its language tabs,
+  filters and Markdown download, now reached from Record's header and Home rather than the sidebar;
+  and `/skills` as a screen of its own, because Skills works on a phone (#75) and the Record does
+  not. The phone menu keeps a Skills row.
+- **Not done:** Quick capture adding straight onto the Record. A captured fact appears under its job
+  on the next read, which is the same thing a moment later.
+- **Verified:** `tests/client/record.test.tsx`, `tests/client/overview.test.tsx`,
+  `tests/client/phone-width.test.tsx`, and on the verify instance.
