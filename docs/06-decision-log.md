@@ -8833,7 +8833,8 @@ part of this.
   which appends a version and costs nothing: the 職務経歴書 became v5 (the summary's past job in the
   past tense; one bullet ending in plain form put back to 体言止め), and the Japanese story became v4
   (77 sentences about ended work moved from 〜ています to 〜ました, eight about the present kept).
-  Both are clean on `npm run check:attribution`. A rewrite that also drops the story's command and
-  port detail goes through the Track Record connector, never the app's Generate, which bills the API;
-  the connector asks the owner to allow each tool call in claude.ai, which an agent may not do for them.
+  The story's command, port and system-name detail went the same way, as v5 and v6: 30 sentences
+  rewritten to say what the work established, and three settings dropped from its figures table,
+  with every outcome figure kept. Every version is clean on `npm run check:attribution`. A full
+  rewrite goes through the Track Record connector, never the app's Generate, which bills the API.
 - **Verified:** `tests/career-story.test.ts`.
