@@ -83,8 +83,34 @@ export function violatesUnique(err: unknown, constraint: string): boolean {
   return false;
 }
 
+/**
+ * The unique index a database error broke, however deep drizzle wrapped it, or
+ * null. Index names are schema, never record content, so one may be logged.
+ */
+export function brokenUniqueIndex(err: unknown): string | null {
+  for (let e = err; e instanceof Error; e = e.cause) {
+    const found = e as { code?: string; constraint?: string };
+    if (found.code === "23505") return found.constraint ?? "unknown";
+  }
+  return null;
+}
+
 export function errorResponse(c: Context, err: unknown) {
   if (err instanceof ApiError) return c.json(err.toBody(), err.status);
+
+  // Two requests raced and the index closed what a read-then-write check could
+  // not. A route that knows its race names the index (`violatesUnique`) and
+  // answers better; any other is still a conflict the author can act on, never
+  // a 500 (docs/06, 2026-12-12: three fixes, c9e9f76, 3d47940 and #175, each
+  // closed one such route after it had answered 500).
+  const index = brokenUniqueIndex(err);
+  if (index !== null) {
+    console.error(JSON.stringify({ event: "unhandled_unique_violation", index }));
+    return c.json(
+      new ApiError("conflict", "This changed in another request at the same moment. Reload and try again.").toBody(),
+      409,
+    );
+  }
 
   // Unhandled. The id is what ties the response to the log line; the message is
   // not echoed, because an upstream message can carry content we do not emit.
