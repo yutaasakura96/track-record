@@ -41,7 +41,7 @@ import {
   type LikelyMatch,
   type SourceText,
 } from "../api";
-import { Button, Chip, FilterPill, Mono, MonoId, Notice, ProgressBar, SegmentedControl } from "../components/ui";
+import { Button, Chip, FilterPill, Mono, MonoId, Notice, ProgressBar, SegmentedControl, Select } from "../components/ui";
 import { ExtractionProgress } from "../components/extraction-progress";
 import { FlagLine } from "../components/flags";
 import { NextStep } from "../components/screen-intro";
@@ -51,6 +51,7 @@ import { resolveRanges, type MarkRange } from "../markdown/ranges";
 import { useReviewStore, type FactFilter, type SourceView } from "../stores/review";
 import { revealInBand, scrollToBand } from "../scroll";
 import { relative } from "../format";
+import { DISCLOSURE_CHOICES, PROVENANCE_CHOICES, statusLine } from "../components/fact-words";
 
 export function FactReview() {
   const { importId } = useParams({ from: "/imports/$importId" });
@@ -108,6 +109,7 @@ export function FactReview() {
         resolvedCount={resolved.length}
         total={items.length}
         sorted={isSorted(items)}
+        label={finishLabel(items, isImportRunning(status.data.status))}
       />
       <div className="flex-1 min-h-0 flex">
         <SourcePane status={status.data} source={source.data} tree={tree} facts={items} />
@@ -133,6 +135,7 @@ function Header({
   resolvedCount,
   total,
   sorted,
+  label,
 }: {
   filename: string;
   /** Left out of the breadcrumb, not labelled, when the document has no project. */
@@ -142,9 +145,9 @@ function Header({
   total: number;
   /** Nothing here waits on the author: the importer accepted these facts. */
   sorted: boolean;
+  label: FinishLabel | null;
 }) {
   const failure = finish.failureAt("header");
-  const allResolved = total > 0 && resolvedCount === total;
 
   return (
     <header className="h-header shrink-0 flex items-center gap-10 px-20 bg-surface border-b border-border">
@@ -170,7 +173,7 @@ function Header({
           <span className="text-smaller text-text-dimmer">
             {total} {total === 1 ? "fact" : "facts"}, already in your record
           </span>
-        ) : (
+        ) : label === null ? null : (
           <>
             <span className="text-smaller text-text-dimmer">
               {resolvedCount} of {total} reviewed
@@ -178,10 +181,16 @@ function Header({
             <ProgressBar className="w-progress" value={total === 0 ? 0 : resolvedCount / total} />
           </>
         )}
-        {/* One action, two affordances — the footer button is the same call. */}
-        <Button variant={allResolved ? "primary" : "secondary"} onClick={() => void finish.run("header")}>
-          {sorted ? "Done" : "Finish review"}
-        </Button>
+        {/* One action, two affordances: the footer button is the same call, with the same label. */}
+        {label ? (
+          <Button variant={label === "Done" ? "primary" : "secondary"} onClick={() => void finish.run("header")}>
+            {label}
+          </Button>
+        ) : (
+          <Link to="/documents" className={BACK_LINK}>
+            Back to Documents
+          </Link>
+        )}
       </div>
     </header>
   );
@@ -199,6 +208,24 @@ const isSorted = (facts: Fact[]) =>
 const openFlags = (fact: Fact) => (fact.status === "rejected" ? [] : fact.flags.filter((flag) => !flag.checked));
 
 type FinishButton = "header" | "rail";
+
+/**
+ * The one label both finish buttons carry (issue #217). Every accept and reject
+ * is saved as it is made (`docs/09` Flow 2), so finishing only leaves: `Done`
+ * when nothing waits, `Finish later` when facts are still open or still being
+ * found. `null` when there is nothing to finish, a failed or empty import: the
+ * rail's button is hidden and the header goes back to Documents.
+ */
+export type FinishLabel = "Done" | "Finish later";
+export function finishLabel(facts: Pick<Fact, "status">[], running: boolean): FinishLabel | null {
+  if (running) return "Finish later";
+  if (facts.length === 0) return null;
+  return facts.some((f) => f.status === "candidate") ? "Finish later" : "Done";
+}
+
+/** The header's secondary button, as a link: Home's ghost style. */
+const BACK_LINK =
+  "motion-surface whitespace-nowrap border border-border-strong text-text-muted px-10 py-6 rounded-control text-smaller font-medium hover:bg-hover hover:text-text-secondary";
 type Finish = ReturnType<typeof useFinish>;
 
 /**
@@ -570,6 +597,7 @@ function FactRail({
   const shareable = accepted.filter((f) => f.disclosure !== "private" && f.provenance !== "generated").length;
   const priv = accepted.filter((f) => f.disclosure === "private").length;
   const needsPromotion = accepted.filter((f) => f.provenance === "generated").length;
+  const label = finishLabel(facts, running);
 
   const filters: [FactFilter, string][] = [
     ["all", `All ${facts.length}`],
@@ -650,7 +678,9 @@ function FactRail({
             : running
               ? "the facts found so far are already in your record. The rest of the document is still being read."
               : status.status === "failed" && open.length === 0
-                ? "this import stopped before it finished. Press Retry to read the rest."
+                ? status.error?.code === "no_facts_extracted"
+                  ? "nothing was found in this document. Press Read it again, or add what it describes with Quick capture."
+                  : "this import stopped before it finished. Press Retry to read the rest."
                 : facts.length === 0
                   ? "nothing was found to review."
                   : sorted
@@ -658,7 +688,7 @@ function FactRail({
                       ? `nothing is waiting. ${flagged.length} of these ${flagged.length === 1 ? "is" : "are"} flagged; check ${flagged.length === 1 ? "it" : "them"} when you want.`
                       : "nothing is waiting. Every fact here is in your record."
                     : open.length === 0
-                      ? "everything here is reviewed. Press Finish review."
+                      ? "everything here is reviewed. Press Done."
                       : `${open.length} fact${open.length === 1 ? "" : "s"} left to review.`}
         </NextStep>
         {open.length > 0 && !running ? <SortWaiting count={open.length} sort={sort} /> : null}
@@ -726,16 +756,16 @@ function FactRail({
       <div className="px-16 py-14 border-t border-border-subtle">
         <p className="flex items-center gap-12 text-smaller mb-10">
           <span className="text-measured-text" title="Accepted facts a document may use.">
-            {shareable} shareable
+            {shareable} in your documents
           </span>
-          <span className="text-private" title="Accepted facts kept in your record and never put in a document.">
+          <span className="text-private" title="Accepted facts only you may read: kept in your record, never put in a document.">
             {priv} private
           </span>
           <span
             className="text-generated-text"
-            title="Accepted facts still graded Generated. They stay out of every document until you grade them Measured or Attested."
+            title="Accepted facts the source does not state. They stay out of every document until you answer Yes to whether the source states them."
           >
-            {needsPromotion} need promotion
+            {needsPromotion} kept out until you confirm them
           </span>
         </p>
         {failure ? (
@@ -743,15 +773,11 @@ function FactRail({
             {failure}
           </p>
         ) : null}
-        <Button
-          variant="primary"
-          className="w-full"
-          disabled={accepted.length === 0}
-          disabledReason="Nothing accepted yet"
-          onClick={() => void finish.run("rail")}
-        >
-          {accepted.length === 0 ? "Nothing accepted yet" : sorted ? "Done" : `Add ${accepted.length} facts to record`}
-        </Button>
+        {label ? (
+          <Button variant="primary" className="w-full" onClick={() => void finish.run("rail")}>
+            {label}
+          </Button>
+        ) : null}
       </div>
     </aside>
   );
@@ -782,6 +808,13 @@ function NothingNewState({ status }: { status: ImportStatus }) {
   );
 }
 
+/** What Retry does, said on the button (issue #216): read the document again, or pick up where it stopped. */
+export function retryLabel(status: Pick<ImportStatus, "error" | "failedAtChunk">): string {
+  if (status.error?.code === "no_facts_extracted") return "Read it again";
+  if (status.failedAtChunk !== null) return `Retry from section ${status.failedAtChunk + 1}`;
+  return "Retry";
+}
+
 function FailedState({ status, onRetry, busy }: { status: ImportStatus; onRetry: () => void; busy: boolean }) {
   return (
     <div className="border border-border-control rounded-panel px-14 py-12">
@@ -798,7 +831,7 @@ function FailedState({ status, onRetry, busy }: { status: ImportStatus; onRetry:
       </p>
       <div className="mt-12">
         <Button onClick={onRetry} disabled={busy} disabledReason={busy ? "Retrying…" : undefined}>
-          Retry
+          {retryLabel(status)}
         </Button>
       </div>
     </div>
@@ -870,9 +903,8 @@ function FactCard({
           {fact.claim}
         </p>
         <div className="mt-8 flex items-center gap-10">
-          <Mono className="text-text-faint">
-            {fact.status} · {fact.provenance} · {fact.disclosure}
-          </Mono>
+          {/* What it means for the documents, in words (#214), not the three enum values. */}
+          <span className="text-smaller text-text-faint">{statusLine(fact)}</span>
           {fact.status === "accepted" ? (
             <button
               type="button"
@@ -976,7 +1008,7 @@ function FactCard({
       <div className="flex items-center gap-8">
         {fact.evidence ? <Mono className="text-text-dimmer">L{fact.evidence.lineNumber}</Mono> : null}
         {isGenerated ? (
-          <Mono className="text-generated-text">Draft · not usable</Mono>
+          <Mono className="text-generated-text">Not confirmed · kept out</Mono>
         ) : null}
         {isPrivate ? <Mono className="text-private">Private · never shared</Mono> : null}
       </div>
@@ -996,8 +1028,8 @@ function FactCard({
       {isGenerated ? (
         <div className="mt-10">
           <Notice tone="generated">
-            Inferred by the importer — this is not stated in the source. Promote it to Attested or
-            Measured before it can appear in a document.
+            Inferred by the importer: the source does not state it. It stays out of every document
+            until you answer Yes to whether the source states it.
           </Notice>
         </div>
       ) : null}
@@ -1028,7 +1060,7 @@ function FactCard({
           Reject
         </Button>
         {isGenerated ? (
-          <span className="text-smaller text-generated-text">Kept out of documents until promoted</span>
+          <span className="text-smaller text-generated-text">Kept out of documents until you confirm it</span>
         ) : null}
         <Button
           variant="primary"
@@ -1069,35 +1101,44 @@ export function ClaimEditor({
   );
 }
 
+const PROVENANCE_TONE = { measured: "measured", attested: "accent", generated: "generated" } as const;
+const DISCLOSURE_TONE = { public: "measured", restricted: "restricted", private: "private" } as const;
+
+/** Provenance, asked as a question (#214). The answers' words are `fact-words.tsx`'s, shared with the Record. */
 export function WorthControl({ value, onChange }: { value: Fact["provenance"]; onChange: (value: Fact["provenance"]) => void }) {
   return (
     <SegmentedControl
-      label="Worth"
+      label="Is it stated in the source?"
       value={value}
       onChange={onChange}
-      segments={[
-        { value: "measured", label: "Measured", tone: "measured", hint: WORTH.measured },
-        { value: "attested", label: "Attested", tone: "accent", hint: WORTH.attested },
-        { value: "generated", label: "Generated", tone: "generated", hint: WORTH.generated },
-      ]}
+      segments={PROVENANCE_CHOICES.map((choice) => ({
+        value: choice.value,
+        label: choice.label,
+        tone: PROVENANCE_TONE[choice.value],
+        hint: choice.note,
+      }))}
     />
   );
 }
 
+/** Disclosure, asked as a question (#214). */
 export function WhoControl({ value, onChange }: { value: Fact["disclosure"]; onChange: (value: Fact["disclosure"]) => void }) {
   return (
     <SegmentedControl
-      label="Who"
+      label="Who may read it?"
       value={value}
       onChange={onChange}
-      segments={[
-        { value: "public", label: "Public", tone: "measured", hint: WHO.public },
-        { value: "restricted", label: "Restricted", tone: "restricted", hint: WHO.restricted },
-        { value: "private", label: "Private", tone: "private", hint: WHO.private },
-      ]}
+      segments={DISCLOSURE_CHOICES.map((choice) => ({
+        value: choice.value,
+        label: choice.label,
+        tone: DISCLOSURE_TONE[choice.value],
+        hint: choice.note,
+      }))}
     />
   );
 }
+
+
 
 /**
  * The facts still waiting from before the importer accepted on its own, sorted
@@ -1137,22 +1178,6 @@ function SortWaiting({ count, sort }: { count: number; sort: ReturnType<typeof u
   );
 }
 
-/**
- * What the three controls on a card ask, in the author's words rather than the
- * schema's (`docs/10` Screen 1, "How to review"; PRD §5). Said once in the guide
- * and again on hover over each value, so the two cannot drift.
- */
-const WORTH = {
-  measured: "A number the passage states.",
-  attested: "True and yours, but not a number.",
-  generated: "Not stated in the passage. It stays out of every document until you change it.",
-} as const;
-
-const WHO = {
-  public: "Can go to any employer.",
-  restricted: "Used only in general terms, with the client unnamed.",
-  private: "Stays in your record and is never put in a document.",
-} as const;
 
 const GUIDE_KEY = "track-record:review-guide";
 
@@ -1203,19 +1228,23 @@ function HowToReview() {
             <li>A flagged fact says why. Press Explain this for more, in plain words.</li>
             <li>
               To check one, read the highlighted passage on the left, then press Change on its card
-              to reword it, set its worth, set who may read it, or reject it.
+              to reword it, say whether the source states it, say who may read it, or reject it.
             </li>
           </ol>
           <dl className="grid gap-6">
-            <GuideTerm term="Worth" meaning="how you know it.">
-              <b className="font-medium text-text-strong">Measured</b>: {lower(WORTH.measured)}{" "}
-              <b className="font-medium text-text-strong">Attested</b>: {lower(WORTH.attested)}{" "}
-              <b className="font-medium text-text-strong">Generated</b>: {lower(WORTH.generated)}
+            <GuideTerm term="Is it stated in the source?" meaning="">
+              {PROVENANCE_CHOICES.map((choice) => (
+                <span key={choice.value}>
+                  <b className="font-medium text-text-strong">{choice.label}</b>: {lower(choice.note)}{" "}
+                </span>
+              ))}
             </GuideTerm>
-            <GuideTerm term="Who" meaning="who may read it.">
-              <b className="font-medium text-text-strong">Public</b>: {lower(WHO.public)}{" "}
-              <b className="font-medium text-text-strong">Restricted</b>: {lower(WHO.restricted)}{" "}
-              <b className="font-medium text-text-strong">Private</b>: {lower(WHO.private)}
+            <GuideTerm term="Who may read it?" meaning="">
+              {DISCLOSURE_CHOICES.map((choice) => (
+                <span key={choice.value}>
+                  <b className="font-medium text-text-strong">{choice.label}</b>: {lower(choice.note)}{" "}
+                </span>
+              ))}
             </GuideTerm>
             <GuideTerm term="Where" meaning="the employer it happened at." />
           </dl>
@@ -1240,7 +1269,8 @@ function GuideTerm({
   return (
     <div>
       <dt>
-        <span className="font-semibold text-text-strong">{term}</span>, {meaning}
+        <span className="font-semibold text-text-strong">{term}</span>
+        {meaning ? `, ${meaning}` : null}
       </dt>
       {children ? <dd className="mt-2">{children}</dd> : null}
     </div>
@@ -1332,11 +1362,7 @@ function LikelyMatches({ importId, matches }: { importId: string; matches: Likel
   );
 }
 
-const GRADES: { value: Fact["provenance"]; label: string }[] = [
-  { value: "measured", label: "Measured" },
-  { value: "attested", label: "Attested" },
-  { value: "generated", label: "Generated" },
-];
+const GRADES: { value: Fact["provenance"]; label: string }[] = PROVENANCE_CHOICES.map(({ value, label }) => ({ value, label }));
 
 /**
  * The re-grade of an accepted fact whose provenance is not the author's — the
@@ -1364,7 +1390,9 @@ function RegradeLine({
 
   return (
     <div className="mt-6 grid gap-6">
-      <Mono className="text-text-faint">Graded by default · {provenance}</Mono>
+      <span className="text-smaller text-text-faint">
+        Answered by the importer: {PROVENANCE_CHOICES.find((choice) => choice.value === provenance)?.label}
+      </span>
       <div role="group" aria-label="Re-grade" className="flex flex-wrap items-center gap-4">
         {GRADES.map((grade) => (
           <Button
@@ -1431,11 +1459,12 @@ function EmployerPicker({
           No employers recorded — add one under Record.
         </span>
       ) : (
-        <select
+        <Select
+          height="inline"
           aria-label="Employer"
           value={value ?? ""}
           onChange={(event) => onChange(event.target.value || null)}
-          className="min-h-control-inline bg-surface-raised border border-border-control rounded-control px-8 py-4 text-smaller text-text-secondary outline-none focus:shadow-ring"
+          className="bg-surface-raised border border-border-control rounded-control px-8 py-4 text-smaller text-text-secondary outline-none focus:shadow-ring"
         >
           <option value="">Unfiled</option>
           {items.map((employer) => (
@@ -1443,7 +1472,7 @@ function EmployerPicker({
               {employer.nameLatin ?? employer.nameJa}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </div>
   );

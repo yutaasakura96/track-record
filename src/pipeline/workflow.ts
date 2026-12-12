@@ -8,6 +8,8 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { createDb } from "~/server/db/client";
 import { createModelSeam } from "~/model";
+import { metered } from "~/model/metered";
+import { recordModelCalls } from "~/server/services/model-calls";
 import { runImport, type StepRunner } from "./import";
 import { ensureWorkflow, recoverActiveImport, startNextImport } from "./queue";
 import type { Bindings } from "~/server/env";
@@ -29,7 +31,7 @@ export class ImportWorkflow extends WorkflowEntrypoint<Bindings, ImportWorkflowP
     const { userId } = event.payload;
     await runImport({
       db,
-      model: createModelSeam(this.env),
+      model: metered(createModelSeam(this.env), recordModelCalls(db, userId)),
       userId,
       versionId: event.payload.versionId,
       step: runner,

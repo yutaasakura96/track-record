@@ -233,14 +233,14 @@ export async function rationaleFor(
       if (restricted.length === supporting.length) {
         return {
           kind: "from_restricted",
-          text: `From ${count(supporting.length, "restricted fact")} · Restricted, so check the wording names no client or system`,
+          text: `From ${count(supporting.length, "fact")} for employers with the client unnamed: check the wording names no client or internal system`,
           factIds: proposedBlock.factIds,
         };
       }
       const provenance = supporting[0]!.provenance;
       return {
         kind: "from_facts",
-        text: `From ${count(supporting.length, `${provenance} fact`)} · ${cite(supporting)}`,
+        text: `From ${count(supporting.length, "fact")} ${provenance === "measured" ? "backed by a number" : "stated by you"} · ${cite(supporting)}`,
         factIds: proposedBlock.factIds,
       };
     }
@@ -249,7 +249,7 @@ export async function rationaleFor(
     if (previous.some((f) => f!.provenance === "generated")) {
       return {
         kind: "removed_unverified",
-        text: "Removed — the supporting fact is unverified (Generated) and is never rendered",
+        text: "Removed: the fact it rested on is not confirmed by its source, so it is never put in a document",
         factIds: currentBlock?.factIds ?? [],
       };
     }

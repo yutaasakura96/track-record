@@ -10,6 +10,8 @@
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { createDb } from "~/server/db/client";
 import { createModelSeam } from "~/model";
+import { metered } from "~/model/metered";
+import { recordModelCalls } from "~/server/services/model-calls";
 import { GENERATE_STEP, generateStage, stepName, stopGeneration } from "./generation";
 import { FIRST_STAGE, type GenerationStage } from "~/server/services/render";
 import type { Bindings } from "~/server/env";
@@ -24,7 +26,7 @@ export class GenerationWorkflow extends WorkflowEntrypoint<Bindings, GenerationW
     const { userId, proposalId } = event.payload;
     const db = createDb(this.env.DATABASE_URL);
     try {
-      const deps = { db, model: createModelSeam(this.env), userId, proposalId };
+      const deps = { db, model: metered(createModelSeam(this.env), recordModelCalls(db, userId)), userId, proposalId };
       let stage: GenerationStage | null = FIRST_STAGE;
       while (stage !== null) {
         const current: GenerationStage = stage;

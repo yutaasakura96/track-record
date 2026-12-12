@@ -47,9 +47,13 @@ export function PractisePanel({ application }: { application: Application }) {
         sent to it from here: you carry the file or the text across yourself.
       </p>
       <div className="mt-12 flex flex-wrap items-center gap-8">
-        <Button variant="ghost" onClick={download}>
-          Download the job description (.txt)
-        </Button>
+        {application.jobDescription.trim() === "" ? (
+          <span className="text-small text-text-muted">Add the job description under The job to download it.</span>
+        ) : (
+          <Button variant="ghost" onClick={download}>
+            Download the job description (.txt)
+          </Button>
+        )}
         {n > 0 ? (
           <Button variant="ghost" onClick={() => void copy()}>
             {n === 1 ? "Copy the 1 question asked" : `Copy the ${n} questions asked`}

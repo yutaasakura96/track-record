@@ -15,7 +15,8 @@ import { FLAG_LABEL, FLAG_MEANING, FlagLine } from "../components/flags";
 import { ReadFailure, RefreshFailure } from "../components/read-failure";
 import { ScreenIntro } from "../components/screen-intro";
 import { Sidebar } from "../components/sidebar";
-import { FilterPill, Mono, MonoId, Panel } from "../components/ui";
+import { FilterPill, MonoId, Panel } from "../components/ui";
+import { FACT_STATUS, factStatus } from "../components/fact-words";
 
 /** What keeps a fact out of documents first, then what only asks for a look. */
 const KINDS = ["confidential", "unsure", "repeat", "number"] as const;
@@ -43,7 +44,7 @@ export function FlaggedScreen() {
                 ? "nothing is flagged."
                 : "open one when you want to check it. Nothing here is waiting on you."
             }
-            legend="Explain this asks the AI to say more about one flag. It is the only button here that uses the AI, and only when you press it."
+            legend="Explain this asks the AI to say more about one flag. It is the only button here that uses the AI, and only when you press it; it uses this app's API credits. In Claude, the Track Record tools explain a flag on your own plan."
           >
             Facts are accepted into your record as they are imported. The ones listed here are the
             ones worth checking, and each says why. A flagged fact stays in your record whatever you
@@ -100,9 +101,7 @@ function FlaggedRow({ item }: { item: FlaggedItem }) {
     <li className="border-t border-border-subtle pt-12 grid gap-8">
       <p className="text-claim text-text-strong">{fact.claim}</p>
       <div className="flex flex-wrap items-center gap-10">
-        <Mono className="text-text-faint">
-          {fact.provenance} · {fact.disclosure}
-        </Mono>
+        <span className="text-smaller text-text-faint">{FACT_STATUS[factStatus(fact)]}</span>
         {fact.importId && fact.filename ? (
           // Clicking in is the author's choice, never a step: the fact opens on
           // its own card, beside the passage it was read from.

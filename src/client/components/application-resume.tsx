@@ -42,6 +42,7 @@ import {
 import { CONTROL } from "./application-chrome";
 import { GapNotices } from "./gap-notices";
 import { useFlashStore } from "../stores/flash";
+import { claudePrompt, GenerateCostNote, tailorPrompt, WriteInClaude } from "./open-in-claude";
 import { DownloadButton } from "./download-button";
 import { generateFailure } from "./generate-failure";
 import { useWideEnough } from "./too-narrow";
@@ -52,6 +53,9 @@ import { APPLICATION_NOTE_MAX } from "~/shared/application";
 import { PHOTO_NOTICE } from "~/shared/photo";
 import { TAILORED_MOTIVATION_NOTICE } from "~/shared/rirekisho-notice";
 import { SAVED_FROM_CLAUDE, savedFromClaude } from "../format";
+
+/** Said on every tailoring button while the application has no posting text (#209). */
+const NO_POSTING = "Add the job description under The job first. A tailored document is written against it.";
 
 const CARD = "min-w-0 bg-card border border-border rounded-tile px-14 py-12 grid gap-8 content-start";
 const ROW =
@@ -148,16 +152,48 @@ export function ResumePanel({
     />
   );
 
+  // A job added by hand may have no posting yet (#209), and a tailored document is written against it.
+  const noPosting = application.jobDescription.trim() === "";
+  const tailorBlocked = busy || noPosting;
+  const tailorReason = busy ? "Working…" : NO_POSTING;
+
+  // Beside each Make button, the same document written by Claude on the author's plan (#208).
+  const inClaude = (kind: TailoredKind) =>
+    noPosting ? null : (
+      <WriteInClaude
+        prompt={tailorPrompt(application.id, application.company, SENDABLE_TITLE[kind])}
+        label={`Write a tailored ${SENDABLE_TITLE[kind]} in Claude`}
+      />
+    );
+
   const makeTailored = (variant: "primary" | "ghost") => (
-    <Button variant={variant} onClick={() => void tailor("english_resume")} disabled={busy} disabledReason="Working…">
-      Make a tailored résumé
-    </Button>
+    <span className="inline-flex flex-wrap items-center gap-8">
+      <Button
+        variant={variant}
+        title="Uses this app's API credits."
+        onClick={() => void tailor("english_resume")}
+        disabled={tailorBlocked}
+        disabledReason={tailorReason}
+      >
+        Make a tailored résumé
+      </Button>
+      {inClaude("english_resume")}
+    </span>
   );
 
   const makeTailoredShokumu = (variant: "primary" | "ghost") => (
-    <Button variant={variant} onClick={() => void tailor("shokumu_keirekisho")} disabled={busy} disabledReason="Working…">
-      Make a tailored 職務経歴書
-    </Button>
+    <span className="inline-flex flex-wrap items-center gap-8">
+      <Button
+        variant={variant}
+        title="Uses this app's API credits."
+        onClick={() => void tailor("shokumu_keirekisho")}
+        disabled={tailorBlocked}
+        disabledReason={tailorReason}
+      >
+        Make a tailored 職務経歴書
+      </Button>
+      {inClaude("shokumu_keirekisho")}
+    </span>
   );
 
   const rirekishoCard = (
@@ -172,6 +208,7 @@ export function ResumePanel({
       <NotesForm
         application={application}
         busy={busy}
+        blocked={wide && noPosting ? NO_POSTING : null}
         submitLabel={wide ? "Make a tailored 履歴書" : null}
         onSubmit={(notes) =>
           wide
@@ -183,6 +220,7 @@ export function ResumePanel({
         }
         onCancel={documents.length > 0 ? () => setMakingRirekisho(false) : undefined}
       />
+      {wide ? <span>{inClaude("rirekisho")}</span> : null}
       {wide ? null : (
         <p className="text-small text-text-muted">
           Making it opens its review, which needs a wider window. Your notes are kept for then.
@@ -267,6 +305,9 @@ export function ResumePanel({
           {/* Beside Regenerate, once: what regenerating would not change. */}
           {wide && documents.some((document) => document.tailored && document.currentVersionId) ? (
             <FilledFromRecord className="mt-10" />
+          ) : null}
+          {wide && application.canGenerate && documents.some((document) => document.tailored) ? (
+            <GenerateCostNote className="mt-4" />
           ) : null}
         </>
       )}
@@ -423,14 +464,18 @@ function TailoredAction({
   // Not offered rather than disabled: the line under the rows says why.
   if (!canGenerate) return null;
   return (
-    <Button
-      variant={document.currentVersionId ? "ghost" : "secondary"}
-      onClick={onWrite}
-      disabled={busy}
-      disabledReason="Working…"
-    >
-      {document.currentVersionId ? "Regenerate" : "Generate"}
-    </Button>
+    <>
+      <WriteInClaude prompt={claudePrompt(document)} label={`Write ${document.title} in Claude`} />
+      <Button
+        variant={document.currentVersionId ? "ghost" : "secondary"}
+        title="Uses this app's API credits."
+        onClick={onWrite}
+        disabled={busy}
+        disabledReason="Working…"
+      >
+        {document.currentVersionId ? "Regenerate" : "Generate"}
+      </Button>
+    </>
   );
 }
 
@@ -584,12 +629,15 @@ function SentLine({ applicationId, copy }: { applicationId: string; copy: SentCo
 function NotesForm({
   application,
   busy,
+  blocked = null,
   submitLabel,
   onSubmit,
   onCancel,
 }: {
   application: Pick<Application, "motivationNote" | "kibouNote">;
   busy: boolean;
+  /** Why the submit cannot run yet, said on it: the posting a tailored 履歴書 needs (#209). */
+  blocked?: string | null;
   /** `null` saves the notes alone, in a window too narrow to open the review. */
   submitLabel: string | null;
   onSubmit: (notes: ApplicationNotes) => void;
@@ -643,7 +691,7 @@ function NotesForm({
         </span>
       </label>
       <span className="flex flex-wrap items-center gap-8">
-        <Button type="submit" variant="primary" disabled={busy} disabledReason="Working…">
+        <Button type="submit" variant="primary" disabled={busy || blocked !== null} disabledReason={busy ? "Working…" : (blocked ?? undefined)}>
           {submitLabel ?? "Save your notes"}
         </Button>
         {onCancel ? (

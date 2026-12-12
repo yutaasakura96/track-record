@@ -96,12 +96,39 @@ interface Held {
   adding: boolean;
 }
 
+/**
+ * `/skills`, on its own (#212). On a desktop the skills are a section of the
+ * Record and the sidebar has no Skills row; this screen stays because Skills is
+ * one of the parts that work on a phone (#75), where the Record does not, and
+ * the phone menu still offers it. Links and bookmarks land here too.
+ */
 export function Skills() {
+  return (
+    <PhoneFrame title="Skills" note="The Skills section of your résumé and the 活かせるスキル of your 職務経歴書">
+      <SkillsBody />
+    </PhoneFrame>
+  );
+}
+
+/** The skills, as a section of the Record (#212). */
+export function SkillsSection() {
+  return (
+    <section id="skills" aria-label="Skills" className="grid gap-20 scroll-mt-20">
+      <div>
+        <h2 className="text-panel font-semibold tracking-snug text-text-strong">Skills</h2>
+        <p className="text-smaller text-text-dimmer">The Skills section of your résumé and the 活かせるスキル of your 職務経歴書</p>
+      </div>
+      <SkillsBody />
+    </section>
+  );
+}
+
+function SkillsBody() {
   const curation = useSkillCuration();
   const data = curation.data;
 
   return (
-    <PhoneFrame title="Skills" note="The Skills section of your résumé and the 活かせるスキル of your 職務経歴書">
+    <>
       {data && curation.isError ? <RefreshFailure query={curation} /> : null}
       {!data && curation.isError ? (
         <ReadFailure query={curation} />
@@ -128,7 +155,7 @@ export function Skills() {
       ) : (
         <Curation data={data} />
       )}
-    </PhoneFrame>
+    </>
   );
 }
 

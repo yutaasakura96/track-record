@@ -23,7 +23,7 @@ import PizZip from "pizzip";
 import { z } from "zod";
 import { applicationDocuments, applicationSentCopies, applications, profiles, renders } from "../db/schema";
 import { storedBytes } from "../db/bytes";
-import { ApiError, notFound, pathParam, validationFailed, violatesUnique } from "../http/errors";
+import { ApiError, notFound, pathParam, preconditionFailed, validationFailed, violatesUnique } from "../http/errors";
 import { routes } from "../http/registry";
 import { newId } from "../http/ids";
 import { parseBody } from "../services/validate";
@@ -352,6 +352,14 @@ export async function addTailored(
 
   let existing = await ownTailored(db, userId, id, kind);
   const created = !existing;
+  // A job added by hand may have no posting yet (#209). A tailored document is
+  // written against it, so one made without it would be the main one, renamed.
+  if (!existing && application.jobDescription.trim() === "") {
+    throw preconditionFailed(
+      "Add the job description under The job first. A tailored document is written against it.",
+      ["jobDescription"],
+    );
+  }
   if (!existing) {
     const renderId = newId("render");
     try {

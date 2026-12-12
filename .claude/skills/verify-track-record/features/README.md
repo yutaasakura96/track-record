@@ -15,8 +15,8 @@ index before driving the app, then use the matching feature file as the recipe.
 
 - Start every recipe from a fresh `up --seed demo` unless its preconditions say otherwise. A
   mutation changes the record for later recipes.
-- Use ARIA roles and accessible names. The left navigation's links are "Home", "Career timeline",
-  "Skills", "Documents", "Flagged", "Career record" and "Applications".
+- Use ARIA roles and accessible names. The left navigation's links are "Home", "Record",
+  "Imported files", "Flagged" and "Applications", and its footer is the link "Account: <name>" (#212, #215).
 - Write steps as journeys (`../journeys/*.ts`) and run them with `drive <path> --script <file>`.
 
 ## Proof and skip reporting
@@ -35,6 +35,8 @@ Each file has an H1 title, one paragraph, and four H2 sections: `Sub-features`,
 
 - [Profile onboarding](./profile-onboarding.md): an empty record opens on the profile form.
 - [Applications](./applications.md): the list, the status filters, and an application's detail.
+- [Record](./record.md): the timeline, each job's achievements edited in place, and Skills (#212).
+- [Account](./account.md): Sign out, Sign out of every device, connecting Claude, and this month's model use.
 - [Career record](./career-record.md): the read-only master view in English and Japanese, and its
   Markdown download.
 - [Documents](./documents.md): the imported files, their versions, and import.

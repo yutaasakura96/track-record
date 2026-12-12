@@ -82,7 +82,7 @@ describe("the career record", () => {
     open(master());
     await rowOf(USABLE.claim);
 
-    expect(screen.getByRole("heading", { name: "Career record", level: 1 })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Record, as one document", level: 1 })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Orrery Works (株式会社オーラリー)" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Plinth build" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Other work here" })).toBeTruthy();
@@ -121,12 +121,12 @@ describe("the career record", () => {
   });
 
   // Issue #111: the bar stood on Home, above the documents.
-  it("says what the facts rest on, in plain words first and the card's term second", async () => {
+  it("says what the facts rest on, in plain words only (#214)", async () => {
     open(master());
     const bar = await screen.findByRole("region", { name: "What your facts rest on" });
     const item = (plain: string) => within(bar).getByText(plain).closest("li")!;
 
-    expect(within(item("Backed by a number")).getByText("Measured")).toBeTruthy();
+    for (const term of ["Measured", "Attested", "Generated"]) expect(within(bar).queryByText(term)).toBeNull();
     expect(within(item("Backed by a number")).getByText("1")).toBeTruthy();
     expect(within(item("Stated by you")).getByText("2")).toBeTruthy();
     expect(within(item("Not confirmed")).getByText("1")).toBeTruthy();

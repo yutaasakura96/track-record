@@ -64,10 +64,31 @@ const saved = (warnings: string[] = []): EditResult => ({
   warnings,
 });
 
+/** The facts the blocks cite, as the record lists them. fct-test-3 is not in it. */
+const label = (id: string, claim: string, more: Record<string, string> = {}) => ({
+  id,
+  claim,
+  provenance: "measured",
+  disclosure: "public",
+  status: "accepted",
+  ...more,
+});
+const FACTS = {
+  items: [
+    label("fct-test-1", "Moved the Quillset build to nine minutes"),
+    label("fct-test-2", "Ran the weekly Quillset release review", { disclosure: "private" }),
+    label("fct-test-4", "Wrote the on-call notes"),
+    label("fct-test-5", "Led the Halvenmoor cutover"),
+    label("fct-test-6", "Mentored two engineers at Brindlecourt"),
+  ],
+  nextCursor: null,
+};
+
 const open = (routes: Routes = {}) =>
   mount(PATH, {
     [`GET /api/renders/${KIND}/versions`]: HISTORY,
     [`GET /api/renders/${KIND}/versions/${CURRENT}`]: STORED,
+    "GET /api/facts": FACTS,
     ...routes,
   });
 
@@ -124,7 +145,8 @@ describe("an edit", () => {
   it("removes one citation from one block and leaves the others", async () => {
     const { api, user } = open({ [SAVE]: saved() });
 
-    await user.click(await screen.findByRole("button", { name: "Remove citation fct-test-1" }));
+    await user.click(within(await block(QUILLSET)).getByRole("button", { name: "Cites 2 facts" }));
+    await user.click(await screen.findByRole("button", { name: "Remove citation: Moved the Quillset build to nine minutes" }));
     await user.click(saveButton());
 
     await waitFor(() => expect(api.writes()).toEqual([SAVE]));
@@ -133,6 +155,29 @@ describe("an edit", () => {
       ["blk-test-1", ["fct-test-2"]],
       ["blk-test-2", ["fct-test-3"]],
     ]);
+  });
+
+  // Issue #211: a citation is named by the fact it cites, never by its id.
+  it("folds each block's citations, then names each by its claim and says which will not print", async () => {
+    const { user } = open();
+    const quillset = await block(QUILLSET);
+    expect(within(quillset).queryByText("Moved the Quillset build to nine minutes")).toBeNull();
+
+    const toggle = within(quillset).getByRole("button", { name: "Cites 2 facts" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await user.click(toggle);
+
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(await within(quillset).findByText("Moved the Quillset build to nine minutes")).toBeTruthy();
+    expect(within(quillset).getByText("Ran the weekly Quillset release review")).toBeTruthy();
+    expect(within(quillset).getByText("Private")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/fct-test-\d/);
+
+    // A citation to a fact the record no longer has says so.
+    const review = await block(REVIEW);
+    await user.click(within(review).getByRole("button", { name: "Cites 1 fact" }));
+    expect(await within(review).findByText("A fact no longer in your record")).toBeTruthy();
+    expect(within(review).getByText("Not in your record")).toBeTruthy();
   });
 
   it("does not count an empty added block as a change", async () => {

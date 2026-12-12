@@ -554,7 +554,7 @@ describe("the record at a glance", () => {
     ]);
     expect(within(cell(section, "Facts")).getByText("4")).toBeTruthy();
     expect(within(cell(section, "Facts")).getByText("3 backed by a number")).toBeTruthy();
-    expect(within(section).getByRole("link", { name: "Open career timeline" }).getAttribute("href")).toBe("/record");
+    expect(within(section).getByRole("link", { name: "Open your record" }).getAttribute("href")).toBe("/record");
   });
 
   it("says a count at zero in words", async () => {
@@ -609,7 +609,13 @@ describe("which document to act on", () => {
     expect(within(item).getByText("12 new facts")).toBeTruthy();
     // One write a card; history and the downloads are quiet beside View, the
     // résumé's PDF and its Word file (issue #109).
-    expect(within(item).getAllByRole("button").map((b) => b.textContent)).toEqual(["Download PDF", "Word", "Update"]);
+    // Write it in Claude before the app's own Update (#208); a test build is a development build.
+    expect(within(item).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Download PDF",
+      "Word",
+      "Write it in Claude",
+      "Update",
+    ]);
     expect(within(item).getByRole("link", { name: "History" }).getAttribute("href")).toBe(
       "/renders/english_resume/history",
     );
@@ -996,7 +1002,7 @@ describe("the sidebar", () => {
     open([row()], { "GET /api/imports/summary": { openCandidates: 1085, running: false } });
 
     // jsdom joins the two lines of the row without the space a browser reads between them.
-    const link = await screen.findByRole("link", { name: /^Documents\s*1,085 facts to sort$/ });
+    const link = await screen.findByRole("link", { name: /^Imported files\s*1,085 facts to sort$/ });
     expect(link.getAttribute("href")).toBe("/documents");
   });
 
@@ -1005,21 +1011,20 @@ describe("the sidebar", () => {
 
     const link = await screen.findByRole("link", { name: /^Flagged\s*212 to check$/ });
     expect(link.getAttribute("href")).toBe("/flagged");
-    expect(screen.getByRole("link", { name: "Documents" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Imported files" })).toBeTruthy();
   });
 
   it("shows no count at zero, and no row for a screen that is not built", async () => {
     open([row()]);
     await documentRow();
 
-    const nav = screen.getByRole("navigation");
+    // The destinations; the footer's Account link is not one of them (#215).
+    const nav = within(screen.getByRole("navigation")).getByRole("list");
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Home",
-      "Career timeline",
-      "Skills",
-      "Documents",
+      "Record",
+      "Imported files",
       "Flagged",
-      "Career record",
       "Applications",
     ]);
     expect(within(nav).queryByText("Facts")).toBeNull();
@@ -1043,7 +1048,7 @@ async function failLaterRead(
   });
   const nav = await screen.findByRole("navigation");
   await waitFor(() => expect(attempt).toBe(1));
-  await mounted.user.click(within(nav).getByRole("link", { name: "Documents" }));
+  await mounted.user.click(within(nav).getByRole("link", { name: "Imported files" }));
   await mounted.user.click(within(screen.getByRole("navigation")).getByRole("link", { name: "Home" }));
   await waitFor(() => expect(attempt).toBe(2));
   return { ...mounted, reads: () => attempt };
@@ -1138,14 +1143,14 @@ describe("an overview that could not be read", () => {
 
     await screen.findByRole("alert");
     const nav = screen.getByRole("navigation");
-    expect(within(nav).getByRole("link", { name: "Career timeline" }).getAttribute("href")).toBe("/record");
+    expect(within(nav).getByRole("link", { name: "Record" }).getAttribute("href")).toBe("/record");
   });
 
   it("keeps the sidebar while the overview is loading", async () => {
     open([], { "GET /api/overview": () => new Promise(() => {}) });
 
     await screen.findByText("Loading your record…");
-    expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Documents" })).toBeTruthy();
+    expect(within(screen.getByRole("navigation")).getByRole("link", { name: "Imported files" })).toBeTruthy();
   });
 });
 
@@ -1226,7 +1231,8 @@ describe("an overview a write has made untrue", () => {
     expect(within(await nextStep()).getByRole("heading").textContent).toBe("Wait for the first facts");
 
     await user.click(within(await nextStep()).getByRole("link", { name: "Open review" }));
-    await user.click(await screen.findByRole("button", { name: "Add 1 facts to record" }));
+    // The rail's finish button; the header's carries the same label (issue #217).
+    await user.click(within(await screen.findByRole("complementary")).getByRole("button", { name: /^(Done|Finish later)$/ }));
     await waitFor(() => expect(pathname()).toBe("/"));
     expect(api.writes()).toEqual([`POST /api/imports/${IMPORT}/finish`]);
 
@@ -1335,7 +1341,7 @@ describe("an overview a write has made untrue", () => {
     });
     expect(within(await nextStep()).getByRole("heading").textContent).toBe("You are up to date");
 
-    await user.click(screen.getByRole("link", { name: "Documents" }));
+    await user.click(screen.getByRole("link", { name: "Imported files" }));
     await user.click(await screen.findByRole("button", { name: "Retry" }));
     await waitFor(() => expect(api.writes()).toEqual([RETRY]));
     await user.click(screen.getByRole("link", { name: "Home" }));
@@ -1783,10 +1789,10 @@ describe("editing a document by hand", () => {
     open([row({ status: "up_to_date", currentVersionId: "ver-test-1" })]);
     const line = (await screen.findByText(/Every download reads them again/)).closest("p")!;
     expect(line.textContent).toBe(
-      "Your name, contact details and photo come from your Profile, and the job and school rows with their dates from your Career timeline. Every download reads them again, so changing them there needs no regenerating. To change a sentence, edit it.",
+      "Your name, contact details and photo come from your Profile, and the job and school rows with their dates from your Record. Every download reads them again, so changing them there needs no regenerating. To change a sentence, edit it.",
     );
     expect(within(line).getByRole("link", { name: "Profile" }).getAttribute("href")).toBe("/profile");
-    expect(within(line).getByRole("link", { name: "Career timeline" }).getAttribute("href")).toBe("/record");
+    expect(within(line).getByRole("link", { name: "Record" }).getAttribute("href")).toBe("/record");
   });
 
   it("does not say it before there is any document to regenerate", async () => {

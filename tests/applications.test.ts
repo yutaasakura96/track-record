@@ -114,11 +114,10 @@ describe("adding a job by hand", () => {
     expect(JSON.stringify(body)).not.toContain("harbour scheduling");
   });
 
-  it("refuses one with no company, no position or no job description, and says which", async () => {
+  it("refuses one with no company or no position, or a job description too long, and says which", async () => {
     for (const [body, words] of [
       [{ ...JOB, company: " " }, "Give it a company."],
       [{ ...JOB, position: "" }, "Give it a position."],
-      [{ ...JOB, jobDescription: "" }, "Paste the job description."],
       [{ ...JOB, jobDescription: "a".repeat(20_001) }, "at most 20,000 characters"],
       [{ ...JOB, postingUrl: "javascript:alert(1)" }, "starts with https://"],
     ] as [Record<string, unknown>, string][]) {
@@ -150,6 +149,26 @@ describe("adding a job by hand", () => {
 
     expect((await client.patch(`/api/applications/${made.id}`, { jobDescription: "Something else." })).status).toBe(422);
     expect((await client.patch(`/api/applications/${made.id}`, { company: "" })).status).toBe(422);
+    expect((await read(made.id)).jobDescription).toBe(POSTING);
+  });
+
+  // Issue #209: a job added by hand may have no posting yet. It is stored as
+  // "", can be added once under The job, and is never replaced after that.
+  it("adds one with no job description, and takes the description once, later", async () => {
+    for (const body of [{ company: JOB.company, position: JOB.position }, { ...JOB, jobDescription: "  " }]) {
+      const response = await client.post("/api/applications", body);
+      expect(response.status).toBe(201);
+      expect(((await response.json()) as Detail).jobDescription).toBe("");
+    }
+    const made = (await list()).items[0]!;
+
+    const added = await client.patch(`/api/applications/${made.id}`, { jobDescription: POSTING });
+    expect(added.status).toBe(200);
+    expect((await read(made.id)).jobDescription).toBe(POSTING);
+
+    const replaced = await client.patch(`/api/applications/${made.id}`, { jobDescription: "Something else." });
+    expect(replaced.status).toBe(422);
+    expect(JSON.stringify(await replaced.json())).toContain("kept as you pasted it");
     expect((await read(made.id)).jobDescription).toBe(POSTING);
   });
 

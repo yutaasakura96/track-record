@@ -478,7 +478,7 @@ author's action alone.
 durable resources. Closing the tab is always safe — which matters, because this is a tool used in
 short bursts between other work.
 
-**Every disabled action states why.** `Nothing accepted yet`, `Needs promotion`. A disabled control
+**Every disabled action states why.** `Needs promotion`. A disabled control
 with no reason is not permitted (`05-design-system.md` §6).
 
 **Failure never destroys a stored version.** In every flow above, the worst outcome of a failed

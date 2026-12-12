@@ -13,6 +13,8 @@ import { isBearerPath, isPublicPath } from "./http/registry";
 import { createDb } from "./db/client";
 import { betterAuthSessions, isAllowedEmail, type SessionResolver } from "./auth";
 import { createModelSeam } from "~/model";
+import { metered } from "~/model/metered";
+import { recordModelCalls } from "./services/model-calls";
 import type { ModelSeam } from "~/model";
 import type { AppEnv } from "./env";
 
@@ -36,6 +38,7 @@ import { registerOverviewRoutes } from "./routes/overview";
 import { registerCaptureRoutes } from "./routes/capture";
 import { registerMcpRoutes } from "./routes/mcp";
 import { registerConnectionRoutes } from "./routes/connections";
+import { registerUsageRoutes } from "./routes/usage";
 
 export interface AppOptions {
   /** Overridden in tests. No test ever calls a real model (`docs/11` §1). */
@@ -50,8 +53,10 @@ export function createApp(options: AppOptions = {}) {
   const modelFor = options.model ?? createModelSeam;
 
   app.use("*", async (c, next) => {
-    c.set("db", createDb(c.env.DATABASE_URL));
-    c.set("model", modelFor(c.env));
+    const db = createDb(c.env.DATABASE_URL);
+    c.set("db", db);
+    // Every call counted for the signed-in author, read when the call reports (#220).
+    c.set("model", metered(modelFor(c.env), recordModelCalls(db, () => c.get("user")?.id)));
     await next();
   });
 
@@ -81,6 +86,7 @@ export function createApp(options: AppOptions = {}) {
   registerOverviewRoutes(app);
   registerCaptureRoutes(app);
   registerConnectionRoutes(app);
+  registerUsageRoutes(app);
   registerMcpRoutes(app);
 
   return app;

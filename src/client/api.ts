@@ -10,6 +10,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseQueryOptions,
 } from "@tanstack/react-query";
 import { useState } from "react";
@@ -690,6 +691,38 @@ export function pollInterval(
 export const isImportRunning = (status: ImportStatus["status"] | undefined) =>
   status === "queued" || status === "extracting";
 
+/**
+ * Signing out (issue #215), through Better Auth's own endpoints under
+ * `/api/auth/*`: `sign-out` ends this browser's session, `revoke-sessions` every
+ * session the author has, this one included. Sessions are rows, not tokens, so
+ * either takes effect at once (`docs/08` §3).
+ *
+ * Afterwards the page is replaced, not navigated: a full load empties every
+ * cached read, and Back cannot reach a record screen drawn from the session
+ * that just ended.
+ */
+export const afterSignOut = {
+  /** Replaced in the screen tests, where jsdom cannot load a page. */
+  load: (path: string) => window.location.replace(path),
+};
+
+export function useSignOut() {
+  const queryClient = useQueryClient();
+  const leave = () => {
+    queryClient.clear();
+    afterSignOut.load("/");
+  };
+  const here = useMutation({
+    mutationFn: () => api<unknown>("/api/auth/sign-out", { method: "POST", ...json({}) }),
+    onSuccess: leave,
+  });
+  const everywhere = useMutation({
+    mutationFn: () => api<unknown>("/api/auth/revoke-sessions", { method: "POST", ...json({}) }),
+    onSuccess: leave,
+  });
+  return { here, everywhere };
+}
+
 export const useSession = () =>
   useQuery({
     queryKey: keys.session,
@@ -1354,6 +1387,35 @@ export function useCapturedFacts() {
   });
 }
 
+/** What a citation in an editor is labelled with (issue #211): the fact's words and what decides whether it may print. */
+export type FactLabel = Pick<Fact, "claim" | "provenance" | "disclosure" | "status">;
+
+/**
+ * Every fact in the record, by id, for naming the citations in the version and
+ * draft editors. One read of the whole listing, paged, rather than one per
+ * block: a document cites dozens to hundreds, and they overlap. Under
+ * `allFacts`, so a ruling anywhere refreshes the names.
+ */
+export function useFactLabels() {
+  return useQuery({
+    queryKey: [...keys.allFacts, "labels"] as const,
+    queryFn: async () => {
+      const labels = new Map<string, FactLabel>();
+      let cursor: string | null = null;
+      do {
+        const page: { items: Fact[]; nextCursor: string | null } = await api(
+          `/api/facts${cursor ? `?cursor=${cursor}` : ""}`,
+        );
+        for (const fact of page.items) {
+          labels.set(fact.id, { claim: fact.claim, provenance: fact.provenance, disclosure: fact.disclosure, status: fact.status });
+        }
+        cursor = page.nextCursor;
+      } while (cursor);
+      return labels;
+    },
+  });
+}
+
 /** One change to where an application stands. Each answers with the application as it is afterwards. */
 export type StandingChange =
   | { change: "set"; status: ApplicationStatus }
@@ -1371,7 +1433,8 @@ export function useApplicationActions(id: string) {
     void queryClient.invalidateQueries({ queryKey: keys.sentCopies(id) });
   };
   const edit = useMutation({
-    mutationFn: (body: ApplicationFields | ApplicationNotes) => api<Application>(base, { method: "PATCH", ...json(body) }),
+    mutationFn: (body: (ApplicationFields & { jobDescription?: string }) | ApplicationNotes) =>
+      api<Application>(base, { method: "PATCH", ...json(body) }),
     onSuccess: settled,
   });
   const stand = useMutation({
@@ -1659,6 +1722,17 @@ export interface Connection {
   lastUsedAt: string | null;
 }
 
+/** The month's model calls the app made with its own key, by kind (issue #220). */
+export interface MonthUsage {
+  month: string;
+  kinds: { kind: "import" | "document" | "sort" | "explain" | "read_posting" | "capture"; calls: number; dollars: number }[];
+  calls: number;
+  dollars: number;
+  ratesReadOn: string;
+}
+
+export const useUsage = () => useQuery({ queryKey: ["usage"] as const, queryFn: () => api<MonthUsage>("/api/usage") });
+
 export const useConnections = () =>
   useQuery({
     queryKey: keys.connections,
@@ -1865,12 +1939,12 @@ export function useDecideProposal(proposalId: string) {
   const accept = useMutation({
     mutationFn: () =>
       api<{ newVersionNo: number }>(`/api/proposals/${proposalId}/accept`, { method: "POST" }),
-    onSuccess: after,
+    onSuccess: () => afterDecision(queryClient, proposalId),
     onError: after,
   });
   const dismiss = useMutation({
     mutationFn: () => api<{ status: string }>(`/api/proposals/${proposalId}/dismiss`, { method: "POST" }),
-    onSuccess: after,
+    onSuccess: () => afterDecision(queryClient, proposalId),
     onError: after,
   });
   return { accept, dismiss };
@@ -1933,6 +2007,23 @@ export function useEditVersion(ref: string) {
 }
 
 /**
+ * What a decided proposal leaves Home to show, read before the screen leaves
+ * (issue #218). Home is not mounted while a proposal is open, so an
+ * invalidation only marks its reads stale, and its first paint after the
+ * decision used the list from before it: "A new version of … is being written"
+ * for a proposal just dismissed. Refetching every render and overview read,
+ * mounted or not, and waiting for it, means the screen the author lands on
+ * already says what they did. A read that fails is left to Home's own retry.
+ */
+export async function afterDecision(queryClient: QueryClient, proposalId: string): Promise<void> {
+  void queryClient.invalidateQueries({ queryKey: keys.proposal(proposalId) });
+  await Promise.allSettled([
+    queryClient.refetchQueries({ queryKey: keys.renders, type: "all" }),
+    queryClient.refetchQueries({ queryKey: keys.overview, type: "all" }),
+  ]);
+}
+
+/**
  * A draft edited by hand: the proposal is accepted as generated and the edit is
  * saved on top of it, in one request. Everything a decision or an edit
  * refreshes is refreshed.
@@ -1942,11 +2033,9 @@ export function useEditDraft(proposalId: string, ref: string) {
   return useMutation({
     mutationFn: (content: RenderContent) =>
       api<DraftEditResult>(`/api/proposals/${proposalId}/edit`, { method: "POST", ...json({ content }) }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: keys.proposal(proposalId) });
+    onSuccess: async () => {
       void queryClient.invalidateQueries({ queryKey: keys.versions(ref) });
-      void queryClient.invalidateQueries({ queryKey: keys.renders });
-      void queryClient.invalidateQueries({ queryKey: keys.overview });
+      await afterDecision(queryClient, proposalId);
     },
   });
 }

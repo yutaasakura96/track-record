@@ -22,6 +22,7 @@ import { generateFailure, JobHeaderLinks } from "../components/generate-failure"
 import { DownloadButton, WithheldFacts, withheldFacts } from "../components/download-button";
 import { EditLink, FilledFromRecord, QUIET, SECONDARY } from "../components/document-row";
 import { ReadFailure } from "../components/read-failure";
+import { GenerateCostNote, OpenInClaude } from "../components/open-in-claude";
 import { useWideEnough } from "../components/too-narrow";
 import { GapNotices } from "../components/gap-notices";
 import { Button, Chip, Dot } from "../components/ui";
@@ -186,6 +187,7 @@ function Notice({ view, wide }: { view: RenderPage; wide: boolean }) {
       ) : null}
       {/* Beside Regenerate: what regenerating is not needed for (`docs/06`, 2026-11-04). */}
       {wide && version.isCurrent ? <FilledFromRecord kind={view.renderKind} /> : null}
+      {wide && version.isCurrent && view.canGenerate && view.document.buildable ? <GenerateCostNote /> : null}
     </div>
   );
 }
@@ -224,8 +226,10 @@ function NewVersion({ view }: { view: RenderPage }) {
 
   return (
     <>
+      <OpenInClaude row={document} />
       <Button
         variant={document.status === "stale" ? "secondary" : "ghost"}
+        title="Uses this app's API credits."
         onClick={() => void write()}
         disabled={generate.isPending}
         disabledReason="Generating…"

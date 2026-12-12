@@ -181,8 +181,8 @@ describe("the review", () => {
     review(proposal());
     const line = (await screen.findByText(/Every download reads them again/)).closest("p")!;
     expect(line.textContent).toContain("Your name and contact details come from your Profile");
-    expect(line.textContent).toContain("each job's employer, title and dates from your Career timeline");
+    expect(line.textContent).toContain("each job's employer, title and dates from your Record");
     expect(within(line).getByRole("link", { name: "Profile" }).getAttribute("href")).toBe("/profile");
-    expect(within(line).getByRole("link", { name: "Career timeline" }).getAttribute("href")).toBe("/record");
+    expect(within(line).getByRole("link", { name: "Record" }).getAttribute("href")).toBe("/record");
   });
 });

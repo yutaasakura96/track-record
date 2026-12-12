@@ -64,7 +64,7 @@ export function DiffReview() {
       ) : proposal.data.unchanged ? (
         <Unchanged proposal={proposal.data} />
       ) : (
-        <Review proposalId={proposalId} proposal={proposal.data} changes={changes} preview={diff.data?.preview} diffFailure={diff.isError ? <ReadFailure query={diff} /> : null} additions={diff.data?.additions ?? 0} removals={diff.data?.removals ?? 0} />
+        <Review proposalId={proposalId} proposal={proposal.data} changes={changes} preview={diff.data ? (diff.data.preview ?? null) : undefined} diffFailure={diff.isError ? <ReadFailure query={diff} /> : null} additions={diff.data?.additions ?? 0} removals={diff.data?.removals ?? 0} />
       )}
     </div>
   );
@@ -363,14 +363,41 @@ function Review({
   // nothing is a wall of "no matching line" boxes, so the document is shown.
   const first = proposal.basedOnVersionNo === null;
   const drafted = proposal.drafts.length > 0;
+  // A regeneration opens on the document it proposes, as a first version does
+  // (#213): read as a line diff, a whole rewrite is mostly "no matching line".
+  // The diff is one press away.
+  const [comparing, setComparing] = useState(false);
 
   return (
     <>
       {first ? (
         <FirstVersion proposal={proposal} preview={preview} diffFailure={diffFailure} />
+      ) : !comparing && preview !== null ? (
+        <FirstVersion
+          proposal={proposal}
+          preview={preview}
+          diffFailure={diffFailure}
+          strip={
+            <>
+              <span>
+                Changes from v{proposal.basedOnVersionNo}: {additions} {additions === 1 ? "line" : "lines"} added,{" "}
+                {removals} removed. This is v{proposal.proposedVersionNo} as it would read.
+              </span>
+              <Button variant="ghost" className="ml-auto" onClick={() => setComparing(true)}>
+                Compare with v{proposal.basedOnVersionNo}
+              </Button>
+            </>
+          }
+        />
       ) : (
         <>
           {diffFailure ? <div className="px-20 py-8">{diffFailure}</div> : null}
+          <p className="h-strip shrink-0 flex items-center gap-10 px-20 border-b border-border-subtle text-small text-text-secondary">
+            <span>Each change from v{proposal.basedOnVersionNo}, side by side.</span>
+            <Button variant="ghost" className="ml-auto" onClick={() => setComparing(false)}>
+              Read v{proposal.proposedVersionNo} as a document
+            </Button>
+          </p>
           <DiffPanes
             guide="Left is your document as it stands. Right is what it would become. Read the highlighted changes, then keep the current version or accept the proposed one."
             before={{
@@ -402,27 +429,45 @@ function Review({
               ? `Accepting saves this as v${proposal.proposedVersionNo} of your ${proposal.title}.`
               : `Accepting replaces your ${proposal.title} with v${proposal.proposedVersionNo}.`}
           </p>
-          {/* Proposal advisories include record and Japanese register findings.
-              They never block review. */}
-          {proposal.warnings.map((warning) => (
-            <p key={warning} className="text-smaller text-text-secondary">
-              {warning}
+          {/* What the author should fix before sending, apart from what is
+              only worth knowing (#213). Advisories never block review. */}
+          {proposal.warnings.length > 0 ? (
+            <section aria-label="To fix before sending" className="mt-4">
+              <p className="text-smaller font-medium text-text-strong">To fix before sending</p>
+              <ul className="grid gap-2">
+                {proposal.warnings.map((warning) => (
+                  <li key={warning} className="text-smaller text-text-secondary">
+                    {warning}
+                    {/on the Record\.$/.test(warning) ? (
+                      <>
+                        {" "}
+                        <Link to="/record" className="text-accent-link">
+                          Open the Record
+                        </Link>
+                      </>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          <details className="mt-4">
+            <summary className="cursor-pointer text-smaller text-text-dimmer">For your information</summary>
+            <p className="text-smaller text-text-dimmer">
+              {first
+                ? "Nothing is saved until you accept it."
+                : `v${proposal.basedOnVersionNo} and every earlier version stay restorable.`}
+              {proposal.withheld.privateFactCount > 0
+                ? ` ${proposal.withheld.privateFactCount} private fact${proposal.withheld.privateFactCount === 1 ? "" : "s"} in your record ${proposal.withheld.privateFactCount === 1 ? "was" : "were"} not used.`
+                : ""}
+              {proposal.withheld.generatedFactCount > 0
+                ? ` ${proposal.withheld.generatedFactCount} fact${proposal.withheld.generatedFactCount === 1 ? "" : "s"} the source does not state ${proposal.withheld.generatedFactCount === 1 ? "was" : "were"} left out until you confirm ${proposal.withheld.generatedFactCount === 1 ? "it" : "them"}.`
+                : ""}
             </p>
-          ))}
-          <p className="text-smaller text-text-dimmer">
-            {first
-              ? "Nothing is saved until you accept it."
-              : `v${proposal.basedOnVersionNo} and every earlier version stay restorable.`}
-            {proposal.withheld.privateFactCount > 0
-              ? ` ${proposal.withheld.privateFactCount} private fact${proposal.withheld.privateFactCount === 1 ? "" : "s"} in your record ${proposal.withheld.privateFactCount === 1 ? "was" : "were"} not used.`
-              : ""}
-            {proposal.withheld.generatedFactCount > 0
-              ? ` ${proposal.withheld.generatedFactCount} unverified fact${proposal.withheld.generatedFactCount === 1 ? "" : "s"} ${proposal.withheld.generatedFactCount === 1 ? "was" : "were"} left out until promoted.`
-              : ""}
-          </p>
-          {/* A line that is wrong only in a name, a date or the photo is not
-              the generated text, and regenerating would not fix it. */}
-          <FilledFromRecord kind={proposal.renderKind} compact />
+            {/* A line that is wrong only in a name, a date or the photo is not
+                the generated text, and regenerating would not fix it. */}
+            <FilledFromRecord kind={proposal.renderKind} compact />
+          </details>
         </div>
         <div className="ml-auto flex items-center gap-10">
           {/* There is no current version to keep on a first one; the draft is what is let go. */}
@@ -467,17 +512,20 @@ function FirstVersion({
   proposal,
   preview,
   diffFailure,
+  strip,
 }: {
   proposal: Proposal;
   preview: FirstPreview | null | undefined;
   diffFailure: ReactNode;
+  /** What the strip over the document says; a first version's own words when left out. */
+  strip?: ReactNode;
 }) {
   const japanese = RENDER_LANGUAGE[proposal.renderKind] === "ja";
   const photo = useProfilePhotoSrc();
   return (
     <main className="flex-1 min-h-0 overflow-y-auto">
-      <p className="h-strip flex items-center px-20 border-b border-border-subtle text-small text-text-secondary">
-        This is the first version of your {proposal.title}. Read it through, then accept it or discard it.
+      <p className="h-strip flex items-center gap-10 px-20 border-b border-border-subtle text-small text-text-secondary">
+        {strip ?? <>This is the first version of your {proposal.title}. Read it through, then accept it or discard it.</>}
       </p>
       {preview?.page.sheet || preview?.page.title === null ? (
         <DocumentPage page={preview.page} language={RENDER_LANGUAGE[proposal.renderKind]} photo={photo} />

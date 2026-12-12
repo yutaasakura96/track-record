@@ -28,6 +28,8 @@ export const ID_PREFIXES = {
   renderProposal: "prp",
   skillCuration: "skl",
   factFlag: "flg",
+  /** One model call the app made with its own key, for the usage view (#220). */
+  modelCall: "mdl",
   application: "app",
   applicationStep: "aps",
   interview: "int",

@@ -975,6 +975,17 @@ in the database. Like §3.20's tables it is the library's, with no `user_id` and
 `created_at`/`updated_at`: it describes requests, not anything of a user's, and Better Auth deletes
 rows past their window.
 
+### 3.22 `model_calls` · migration 0045, 2026-12-12 (#220)
+
+One row per model call the app makes with the deployment's key: `user_id`, `kind`
+(`model_call_kind`: `import`, `document`, `sort`, `explain`, `read_posting`, `capture`), the four
+token counts and `called_at`. Written by `metered()` (`src/model/metered.ts`) around the model seam
+wherever it is made (each request, each import and generation workflow), never at a call site, so a
+function added to the seam is counted or does not compile. Indexed on `(user_id, called_at)` for the
+month's sums `GET /api/usage` reads. Counts only: no prompt, claim or text. The token columns on
+`import_chunks`, `render_proposals` and `fact_flags` are unchanged; this is the one place every kind
+is summed. Rows from before 0045 do not exist, so a month that began before it is understated.
+
 ---
 
 ## 4. The 履歴書 field contract

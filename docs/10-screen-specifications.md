@@ -15,13 +15,22 @@ Three screens carry v1. All values referenced here are defined in `05-design-sys
 ## Shared chrome
 
 **Sidebar** — 212px, `surface`, right border `border`. App mark + wordmark at 46px height. Nav
-rows: Home, Career timeline, Skills, Documents, Flagged, Career record, Applications. Applications
-replaced Tailored résumés in #70; Career timeline took the Record row in #113, its path `/record`
-kept. There is no separate Imports row: imports are versions of a
+rows: Home, Record, Imported files, Flagged, Applications (#212). Applications replaced Tailored
+résumés in #70. **Record** (`/record`) is one screen for the whole record: the Career timeline,
+each job's achievements editable in place, and Skills as its last section; the career record
+(`/master`) is its read-only "one document" view, reached from the Record's header (`Read it as one
+document`) and Home's card, and Record's row is active on both. `/skills` stays a screen of its own
+for the phone, where the Record asks for a wider window, and the phone menu keeps a Skills row.
+**Imported files** (`/documents`) is what was `Documents`, renamed so that no two places share a
+word: Home's `Your career documents` are the outputs. There is no separate Imports row: imports are versions of a
 document and are listed on Screen 8.
 Active row: `bg hover`, `color text`, weight 500. An inactive row is `text-muted`. Footer: 22px
 circular avatar, name, and the literal label `Personal record` — the single-user posture stated in
-the interface.
+the interface. The footer is one link to **Account** (`/account`, #215), named `Account: <name>`
+for a screen reader: the signed-in Google email, **Sign out**, **Sign out of every device** (asked
+once in place: `Keep me signed in` has the focus, `Sign out everywhere` revokes every session,
+this one included) and Connected apps, moved there from the profile form. Signing out replaces the
+page with the sign-in screen, so no cached read and no Back step shows the old session's record.
 
 - **A destination that is not built has no row** (#58). `Facts` stood in the list disabled, with its
   reason in a tooltip, so that the shape of the application was legible; what it was read as is a
@@ -110,7 +119,7 @@ right rail, decided one at a time.
 
 | Region | Spec |
 |---|---|
-| Header (46px) | Breadcrumb `Documents / <project> · <filename>`, `Documents` linking to Screen 8 (filename in a mono chip). A document filed under no project reads `Documents / <filename>`: the project and its `·` are left out, not labelled `No project` · right: `N of M reviewed` + 96×4px progress bar + **Finish review** (primary; secondary-styled until all facts are resolved) |
+| Header (46px) | Breadcrumb `Documents / <project> · <filename>`, `Documents` linking to Screen 8 (filename in a mono chip). A document filed under no project reads `Documents / <filename>`: the project and its `·` are left out, not labelled `No project` · right: `N of M reviewed` + 96×4px progress bar + the finish button, labelled as the footer's (below): **Done** (primary) when nothing is open, **Finish later** (secondary) while facts are open or still being found. With nothing to finish (a failed or empty import) it is a ghost link `Back to Documents` |
 | Source pane (flex) | 34px label strip: `Source document · N words · imported <relative time>` · right: the `Rendered` / `Source` control, a `Contents` button while the contents column is hidden, and `N passages marked`. Below: the contents column (212px) and the document, 740px measure, centred, `text-body` |
 | Fact rail (412px) | Fixed right column, `surface`, left border `border`. Header + scrolling card list + summary footer |
 
@@ -180,10 +189,12 @@ it is one line, `How to review` and a bare `Show`.
 that applies: `Next: wait for the first facts. They appear here as they are found.` while the
 import is `queued` or `extracting` and has no fact yet;
 `Next: review the facts found so far while the rest of the document is read.` while it is still
-being read; `Next: this import stopped before it finished. Press Retry to read the rest.` for a
-`failed` import with no fact left to review, whether none was found or every one found is reviewed:
-a failed import never says nothing was found, and never says to finish;
-`Next: nothing was found to review.` for a finished import with no facts; `Next: everything here is reviewed. Press Finish review.` when none is left;
+being read; for a `failed` import with no fact left to review,
+`Next: nothing was found in this document. Press Read it again, or add what it describes with Quick capture.`
+when its error is `no_facts_extracted` (the card below says the same, #216), and otherwise
+`Next: this import stopped before it finished. Press Retry to read the rest.`: a failed import
+never reads as a finished one, and never says to finish;
+`Next: nothing was found to review.` for a finished import with no facts; `Next: everything here is reviewed. Press Done.` when none is left;
 `Next: N facts left to review.` otherwise.
 
 **Extraction progress** is pinned between the header and the card list while the import is `queued`
@@ -243,6 +254,18 @@ likely matches shows nothing, not an empty block.
   keep their collapsed form. A candidate with no employer shows no block, because matching is
   within an employer; picking one on the card brings it.
 
+**Fact wording, since #214.** Wherever this screen (and Quick capture, Flagged, the Record and the
+career record) names a fact's two settings, it uses `CONTEXT.md`'s on-screen words, not the enum
+names: the resolved card's meta line is a plain status (`In your documents`, `In your documents,
+client unnamed`, `Kept out: not confirmed`, `Kept out: private`, `Rejected: never used`, with
+`· Backed by a number` on a printable Measured fact), not `ACCEPTED · MEASURED · RESTRICTED`; the
+Worth control is asked `Is it stated in the source?` (`Yes, with a number`, `Yes, without a
+number`, `No, it was inferred`) and the Who control `Who may read it?` (`Anyone`, `Employers, with
+the client unnamed`, `Only me`), each with its one-line note on hover and in How to review; the
+rail's legend reads `N in your documents · N private · N kept out until you confirm them`; and no
+screen says "promote". Where the older text below names `Worth`, `Who`, `Measured` and the rest, it
+means these controls.
+
 **Card, resolved state:** collapses to icon + claim + mono `ACCEPTED · MEASURED · PUBLIC` meta line
 + `Undo`, on `card-recessed`. An accepted claim stays `text-strong`; a rejected one is `text-dim`
 with a strikethrough. Neither is dimmed with opacity, which was `.78` and `.5` until 2026-10-05 and
@@ -256,7 +279,10 @@ cards use `card-recessed` with a large low-opacity padlock watermark at bottom-r
 use the lifted elevation with a tone-matched ring.
 
 **Footer:** legend — `N shareable` (green) · `N private` (grey) · `N need promotion` (amber). Then a
-full-width primary button: `Add N facts to record`, disabled reading `Nothing accepted yet` at zero.
+full-width primary button carrying the header's label, from one function (#217): `Done` when no fact
+is open, `Finish later` while facts are open or still being found. Every accept and reject is saved as
+it is made, so the button only leaves the review; it never says it adds facts. A failed or empty import
+has nothing to finish, and the button is left out.
 
 ### After automatic acceptance · 2026-10-08, #57
 
@@ -265,12 +291,12 @@ A sorted import changes the words of a review for the words of a record:
 
 | Where | Reviewed by hand | Sorted |
 |---|---|---|
-| Header, right | `N of M reviewed`, the progress bar, **Finish review** | `N facts, already in your record` and **Done**. No progress bar: nothing is in progress |
+| Header, right | `N of M reviewed`, the progress bar, **Finish later** or **Done** | `N facts, already in your record` and **Done**. No progress bar: nothing is in progress |
 | Rail title | `Candidate facts` | `Facts`, whenever no candidate is left |
 | `Next:` line | as above | `Next: nothing is waiting. N of these are flagged; check them when you want.`, or with none flagged `Next: nothing is waiting. Every fact here is in your record.` While the document is still being read: `Next: the facts found so far are already in your record. The rest of the document is still being read.` |
 | Filter pills | `All` · `To review` · `Reviewed` | `All`, and `Flagged N` while any fact has an open flag. `To review` and `Reviewed` are left out |
 | Extraction progress, last sentence | `You can review the facts already found.` | `The facts already found are in your record.` |
-| Footer button | `Add N facts to record` | `Done` |
+| Footer button | `Finish later` or `Done`, as the header | `Done` |
 
 **The accepted card.** Collapsed as before: icon, claim, the mono `ACCEPTED · MEASURED · RESTRICTED`
 line. Then, in this order:
@@ -319,10 +345,10 @@ words.`
 |---|---|
 | **Loading (extracting)** | Document renders immediately; the rail shows the extraction progress block pinned above the cards (Shared chrome), and cards appear as they are found. Extraction is visibly incremental |
 | **Zero facts extracted** | Rail shows a failure, not an empty success: *"No facts could be extracted from this document."* Actions: retry, or capture manually. Document is retained |
-| **Nothing new (re-import)** | A re-import that is `ready` with zero candidates, version 2 or later. Two causes, both a success and never the failure above (Flow 4). **No changed text** (zero chunks): the rail's card list shows one bordered block: `Nothing new to review` (row, strong) and *"vN adds no new or changed passages since vN−1, so there was nothing to extract. Your record is unchanged."* (smaller, dim). The wording avoids "no changes" because a version that only removes text also lands here. **Only repeats** (chunks ran, every candidate suppressed): the same block, with *"Everything in the changed passages of vN is already in your record (N facts), so there is nothing new to review. Your record is unchanged."* No actions in either; `Finish review` and the footer keep their zero states |
+| **Nothing new (re-import)** | A re-import that is `ready` with zero candidates, version 2 or later. Two causes, both a success and never the failure above (Flow 4). **No changed text** (zero chunks): the rail's card list shows one bordered block: `Nothing new to review` (row, strong) and *"vN adds no new or changed passages since vN−1, so there was nothing to extract. Your record is unchanged."* (smaller, dim). The wording avoids "no changes" because a version that only removes text also lands here. **Only repeats** (chunks ran, every candidate suppressed): the same block, with *"Everything in the changed passages of vN is already in your record (N facts), so there is nothing new to review. Your record is unchanged."* No actions in either; the header reads `Back to Documents` and the footer has no button |
 | **Repeats suppressed** | Whenever `candidatesSuppressed` is above zero, the rail header carries a faint line under the description, beside the discarded-quote line: *"N candidates repeated facts already in your record and were not offered again."* A count, never which facts |
-| **Extraction failed** | Same shape, with the reason. The import is not discarded |
-| **All resolved** | `Finish review` becomes primary. Rail shows the summary |
+| **Extraction failed** | Same shape, with the reason. The import is not discarded. Its button says what it does: `Read it again` when nothing was found (`no_facts_extracted`), `Retry from section N` when it stopped at a chunk, otherwise `Retry` |
+| **All resolved** | Both finish buttons read `Done`, primary. Rail shows the summary |
 
 ---
 
@@ -330,6 +356,16 @@ words.`
 
 **Purpose.** Decide whether a regenerated document replaces the current one. The gate that makes
 generation safe.
+
+**Read first, compare second** (#213). A proposal for a document that has a version opens on the
+proposed document, laid out as a first version is, under a strip `Changes from vN: A lines added, R
+removed. This is vM as it would read.` and **`Compare with vN`** (ghost), which opens the split view
+below; its strip offers `Read vM as a document` back. `GET /api/proposals/:id/diff` now carries
+`preview` for every proposal; one without it opens on the split view. **The footer's notes are two
+groups:** `To fix before sending`, the proposal's warnings, each once (the 職務経歴書's missing
+事業内容 lines are one line naming every employer), with `Open the Record` where the fix is there;
+and `For your information`, folded: what stays restorable, what was withheld, and where names and
+dates come from. The actions are unchanged.
 
 **Interaction model:** GitHub split-view review, at a fraction of the density.
 
@@ -617,6 +653,21 @@ the job and school rows with their dates from your Career timeline. Every downlo
 so changing them there needs no regenerating. To change a sentence, edit it.`, `Profile` and `Career
 timeline` linking to their screens. Screen 17 and the diff review word it for the one document.
 
+**Write it in Claude, beside every Generate** (#208). Every document that can take a proposal (on
+Home's cards, its own page, and an application's résumé section, including each `Make a tailored …`)
+offers `Write it in Claude`, the way to have Claude write it through the Track Record connector on
+the author's own plan. With a connector to reach (a connected app, or a development build) it is a
+secondary button that opens the prompt to paste (`get_record` → write → `save_render`, or
+`tailor_document` first for a tailored document the application lacks), `Copy the prompt`, and
+`Open Claude Desktop` (`claude://claude.ai/new?q=`). The app's own `Generate`, `Update` and
+`Regenerate` then sit quiet beside it, titled `Uses this app's API credits.` With no connector it
+is a quiet link to Account, titled `Connect Claude to your record first, on Account.`, where
+Connected apps shows the connector address (`<origin>/api/mcp`) and how to add it in claude.ai.
+One line under the cards says what the app's buttons cost: `Generate, Update and Regenerate here
+use this app's API credits. Write it in Claude uses your Claude plan instead.`, or, with nothing
+connected, points to Account. `Read it` on Add a job and Quick capture, and `Explain this`, say the
+same beside them.
+
 **Section 3 — Your record at a glance.** Under the documents (#111), heading `Your record at a
 glance`, sentence `Where you worked, what you hold, and the facts your documents are written from.`,
 and a quiet `Open career timeline` to Screen 4. **One strip** of five cells, 1px gaps over a
@@ -774,7 +825,22 @@ so the frame does not change under a first-time author; it carries no note and n
 
 ---
 
-## Screen 4 — Career timeline
+## Screen 4 — Record (was Career timeline)
+
+**One screen for the record, 2026-12-12 (#212).** Titled `Record`, with `Read it as one document`
+(to Screen 10) in its header. Everything below is as it was, and two things are added:
+
+- **Each job's achievements, editable in place.** Under each employer card's roles and projects, a
+  quiet toggle `Achievements: N` (`aria-expanded`) opens the job's accepted achievements, project by
+  project, from the career record's own read. Each line is the claim and, when it is not plainly
+  printable, its status in words (`docs/10` #214 wording: `In your documents, client unnamed`,
+  `Kept out: not confirmed`, `Kept out: private`), with `Edit` (`Edit: <claim>`). Edit opens a form
+  in place: `What you did` (the claim), `Who may read it`, `Is it stated in the source?` (no `Yes,
+  with a number` for one added by hand), `Job`, the passage's link `See it in <file>` (or `Added by
+  hand`), and `Reject`, `Cancel`, **`Save`**, which sends only what changed. Achievements under no
+  job are listed the same way after the independent projects, as `Achievements under no job`.
+- **Skills**, as the screen's last section (`id="skills"`): the curation that was Screen 11's page,
+  unchanged.
 
 **Renamed and laid out again 2026-10-19 (#113).** It was `Your record`, five separate lists. The
 five hand-entered entity types are still on one screen: employers, roles, projects, education and
@@ -852,6 +918,14 @@ a project counts the facts and the source documents imported under it (Screen 3)
 refusal names Screen 8 rather than asking for a reassignment: a document's facts follow its project,
 so refiling the document from Documents is what moves them (`docs/06`, 2026-09-21). Edit and Delete
 are named for their row (`Delete Platform Lead`), since a card holds several of each.
+
+**Delete asks first** (#210). The server deletes these rows outright, so `Delete` opens a modal
+alert dialog named for what goes, `Delete the role Platform Lead?` (job, role, project, school,
+certification), with one line on what changes and `This cannot be undone.` `Keep it` (bare) has
+the focus; Escape and a click outside keep it too. **`Delete it`** (secondary) deletes. A `409`
+refusal closes the dialog and is shown at the top of the card as above; any other failure stays in
+the dialog to try again. Once deleted, the flash line says `Deleted the role Platform Lead.` The
+gap explanations' `Remove` asks the same way: `Remove this explanation?` and **`Remove it`**.
 
 **Per-render inclusion** (S13, added 2026-09-13; one line since #113). Employer, project and
 education rows carry one line naming only the exceptions — `In all 5 documents` or `Left out of:
@@ -1049,7 +1123,7 @@ not appear in the document.`
 |---|---|
 | Text | Inline `contenteditable`, not a boxed input — the fact-claim control of `05-design-system.md` §7, at the render body size. Commits on blur |
 | Kind | A bullet shows its `•`; a paragraph shows nothing. The kind is not a control |
-| Citations | Below the text: each cited fact id in the mono IDENTIFIER role (`05` §2), each with a bare `×` labelled `Remove citation`. A block citing nothing shows nothing |
+| Citations | Below the text, folded (#211): a quiet toggle `Cites N facts` (`aria-expanded`), which opens a list of the facts cited, each **named by its claim** on one line (cut at 80 characters, the whole claim and the id in its tooltip), with a dim cue where the fact will not print or is reworded: `Private`, `Not confirmed`, `Rejected`, `Client unnamed`, or `Not in your record` for an id the record no longer holds, which reads `A fact no longer in your record`. Each has a bare `×` labelled `Remove citation: <claim>`. No fact id is shown as text. A block citing nothing shows nothing |
 | Controls (gutter) | `Move up` · `Move down` · `Delete`, all bare. Each is absent, not disabled, where it cannot apply — the first block has no `Move up` |
 
 **`Escape` inside a block's text abandons that block's uncommitted change** and restores the text
@@ -1684,16 +1758,17 @@ right **`Add a job`** (primary), to Screen 13.
 Header `Applications / Add a job`. Two steps on one screen. **Nothing is saved until `Save
 application`.**
 
-**Step 1, the text.** Intro: `Paste the job description. The company, the position and the key
-requirements are read out of it, and you check them before anything is saved.` `Next:` `paste the
-text of the posting below.` Panel `New application`:
+**Step 1, the text.** Intro: `Read it reads the company, the position and the key requirements out
+of a pasted job description, and you check them before anything is saved. Fill it in yourself skips
+the reading; the posting is then optional.` `Next:` `paste the text of the posting and press Read
+it, or fill the fields in yourself.` Panel `New application`:
 
 - `Job description`, a twelve-row text area, placeholder `Paste the posting here.` At most 20,000
   characters.
 - `Link to the posting, if you have one`, a URL field, placeholder `https://`. It is only stored;
   nothing is fetched from it.
 - `It is kept with this application and is never a source of facts about you.`, then `Cancel` (bare,
-  to Screen 12) and **`Read it`** (primary).
+  to Screen 12), `Fill it in yourself` (ghost) and **`Read it`** (primary).
 - While it is read, the two fields are read-only and the actions give way to a `role="status"`
   line with the working dot: `Reading the job description. This takes a few seconds.`
 
@@ -1724,6 +1799,12 @@ that is wrong, then save.` `Next:` `check the three fields, then save the applic
 - **Each step opens with the keyboard in it**: the first field of Step 2, the text on the way back.
 - **A failed or empty reading is the hand-typed path**, not a dead end: Step 2 opens with the
   fields empty.
+- **`Fill it in yourself` opens Step 2 without reading** (#209): no model call, the panel headed
+  `The job`, the intro `Type in the company and the position, and any key requirements you want to
+  keep in view.`, and the fields empty. The text, when one was pasted, is kept and saved with the
+  application; with none, one line says `No job description. You can track this job now; a tailored
+  résumé needs one, added under The job.` The link and the 20,000-character limit are checked as
+  for `Read it`.
 
 **States**
 
@@ -2297,9 +2378,19 @@ alone, 600 × 800 as a JPEG; `Cancel` (bare) sends nothing. A framed part under 
 refused before anything is sent, as is a file the browser cannot open; the server's refusal (type,
 3:4, size) shows under the panel in `removed`, and the crop stays.
 
-## The profile form's Connected apps · decision log 2026-11-21
+## Account's This month's model use · #220
 
-A panel `Connected apps` under the form, apart from it and shown only once a profile exists:
+Under Connected apps, a panel `This month's model use`: `What this app's own buttons (Import, Generate,
+Read it, Explain this) have used of its API credits this month. Writing in Claude is paid on your own
+plan and is not counted here.` Then one row per kind with calls (`Reading imported documents`,
+`Writing documents`, `Sorting facts`, `Explaining flags`, `Reading job postings`, `Quick capture`),
+its call count and its estimated dollars; a total line `About $N.NN in N calls, YYYY-MM.`; and
+`An estimate at the prices read on <date>. The Anthropic Console has the bill.` With none:
+`No model calls this month.`
+
+## Connected apps · decision log 2026-11-21, moved to Account by #215
+
+A panel `Connected apps` on Account (it stood under the profile form until #215):
 `Apps you allowed to read your record and save drafts to it. Disconnecting one stops it at once;
 connecting again asks you to sign in and allow it.` Each app the author allowed on the consent screen
 is a row: its registered name (`An unnamed app` without one) in `text-strong`, under it in

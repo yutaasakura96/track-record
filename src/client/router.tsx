@@ -18,6 +18,7 @@ import { createMemoryHistory, createBrowserHistory } from "@tanstack/history";
 import { useEffect, type ReactNode } from "react";
 import { ApiError, useProfile, useSession } from "./api";
 import { SignIn } from "./screens/sign-in";
+import { AccountScreen } from "./screens/account";
 import { ProfileForm } from "./screens/profile-form";
 import { Overview } from "./screens/overview";
 import { Record } from "./screens/record";
@@ -100,6 +101,12 @@ const consentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/consent",
   component: ConsentScreen,
+});
+
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/account",
+  component: AccountScreen,
 });
 
 const profileRoute = createRoute({
@@ -257,6 +264,7 @@ const draftEditRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   overviewRoute,
   consentRoute,
+  accountRoute,
   profileRoute,
   recordRoute,
   skillsRoute,

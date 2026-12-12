@@ -33,6 +33,7 @@ import { ResumePanel } from "../components/application-resume";
 import { generateFailure } from "../components/generate-failure";
 import {
   ApplicationsFrame,
+  CONTROL,
   CONTROL_INLINE,
   JobFields,
   QuietChip,
@@ -44,7 +45,7 @@ import { InterviewsPanel, type StandingChange } from "../components/interviews-p
 import { PractisePanel } from "../components/practise-panel";
 import { ReadFailure, RefreshFailure } from "../components/read-failure";
 import { NextStep } from "../components/screen-intro";
-import { Button, Panel } from "../components/ui";
+import { Button, Panel, Select } from "../components/ui";
 import { useFlashStore } from "../stores/flash";
 import {
   APPLICATION_STEPS,
@@ -354,7 +355,8 @@ function Body({ application }: { application: Application }) {
                 ) : null}
                 <label className="inline-flex items-center gap-6 text-small text-text-muted">
                   or set
-                  <select
+                  <Select
+                    height="inline"
                     aria-label="Set another step"
                     value=""
                     disabled={busy}
@@ -369,7 +371,7 @@ function Body({ application }: { application: Application }) {
                         {STATUS_LABEL[step]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <span className="ml-auto flex gap-8">
                   <Button variant="ghost" onClick={() => void set("rejected")} disabled={busy} disabledReason="Saving…">
@@ -437,14 +439,20 @@ function Body({ application }: { application: Application }) {
             </Pair>
           </dl>
         )}
-        <details className="mt-10">
-          <summary className="cursor-pointer text-small text-accent-link">
-            The full job description, as you pasted it
-          </summary>
-          <div className="mt-10 pt-10 border-t border-border-inner text-doc-compact text-text-body whitespace-pre-wrap">
-            {application.jobDescription}
-          </div>
-        </details>
+        {application.jobDescription.trim() === "" ? (
+          <p className="mt-10 text-small text-text-muted">
+            No job description yet. Add it with Edit: a tailored document is written against it.
+          </p>
+        ) : (
+          <details className="mt-10">
+            <summary className="cursor-pointer text-small text-accent-link">
+              The full job description, as you pasted it
+            </summary>
+            <div className="mt-10 pt-10 border-t border-border-inner text-doc-compact text-text-body whitespace-pre-wrap">
+              {application.jobDescription}
+            </div>
+          </details>
+        )}
       </Panel>
 
       <PractisePanel application={application} />
@@ -590,7 +598,7 @@ function EditJob({
 }: {
   application: Application;
   saving: boolean;
-  onSave: (fields: ApplicationFields) => Promise<unknown>;
+  onSave: (fields: ApplicationFields & { jobDescription?: string }) => Promise<unknown>;
   onCancel: () => void;
 }) {
   const [fields, setFields] = useState<ApplicationFields>({
@@ -599,6 +607,9 @@ function EditJob({
     postingUrl: application.postingUrl ?? "",
     requirements: application.requirements,
   });
+  // A job added by hand gets its posting here, once (#209): a pasted one stays as pasted.
+  const addingPosting = application.jobDescription.trim() === "";
+  const [jobDescription, setJobDescription] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const incomplete = fields.company.trim() === "" || fields.position.trim() === "";
 
@@ -606,7 +617,7 @@ function EditJob({
     event.preventDefault();
     setFailure(null);
     try {
-      await onSave(fields);
+      await onSave(addingPosting && jobDescription.trim() !== "" ? { ...fields, jobDescription } : fields);
     } catch (error) {
       setFailure(failureText(error));
     }
@@ -615,6 +626,19 @@ function EditJob({
   return (
     <form onSubmit={(event) => void submit(event)} className="grid gap-12">
       <JobFields value={fields} onChange={setFields} />
+      {addingPosting ? (
+        <label className="grid gap-4 min-w-0">
+          <span className="text-small text-text-secondary">Job description</span>
+          <textarea
+            name="jobDescription"
+            value={jobDescription}
+            rows={8}
+            placeholder="Paste the posting here. A tailored document is written against it."
+            onChange={(event) => setJobDescription(event.target.value)}
+            className={`${CONTROL} resize-y`}
+          />
+        </label>
+      ) : null}
       <div className="flex flex-wrap items-center justify-end gap-8">
         <Button type="button" variant="bare" onClick={onCancel}>
           Cancel

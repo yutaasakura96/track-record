@@ -24,7 +24,7 @@ import {
   type Project,
   type SourceDocumentRow,
 } from "../api";
-import { Button, Chip, Mono } from "../components/ui";
+import { Button, Chip, Mono, Select } from "../components/ui";
 import { ExtractionProgress } from "../components/extraction-progress";
 import { ScreenIntro } from "../components/screen-intro";
 import { ReadFailure, RefreshFailure } from "../components/read-failure";
@@ -279,7 +279,7 @@ function DocumentBlock({ document }: { document: SourceDocumentRow }) {
           {refiling.projects.length > 0 ? (
             <label className="flex items-center gap-8 text-smaller text-text-dim">
               File it under
-              <select
+              <Select
                 className={SELECT_CONTROL}
                 value={filedUnder}
                 onChange={(event) => setFiledUnder(event.target.value)}
@@ -290,13 +290,13 @@ function DocumentBlock({ document }: { document: SourceDocumentRow }) {
                     {project.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : null}
           {refiling.employers.length > 0 ? (
             <label className="flex items-center gap-8 text-smaller text-text-dim">
               Employer
-              <select
+              <Select
                 className={SELECT_CONTROL}
                 value={employedBy}
                 onChange={(event) => setEmployedBy(event.target.value)}
@@ -307,7 +307,7 @@ function DocumentBlock({ document }: { document: SourceDocumentRow }) {
                     {employerLabel(employer)}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : null}
           {/*
