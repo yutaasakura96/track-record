@@ -5,7 +5,7 @@
  * **a disabled control always states why**, and **green, amber and red are
  * never decorative** — they mean Measured/added, Generated/blocked, and removed.
  */
-import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode, Ref } from "react";
+import type { ButtonHTMLAttributes, KeyboardEvent, ReactNode, Ref, SelectHTMLAttributes } from "react";
 
 type Variant = "primary" | "secondary" | "ghost" | "bare";
 
@@ -305,4 +305,25 @@ export function Spinner({ label }: { label: string }) {
   // Nothing animates on load, and no spinner outlives the work it represents:
   // this is a text status, not a decoration (`docs/05` §8).
   return <p className="text-smaller text-text-dim">{label}</p>;
+}
+
+/**
+ * The one native `<select>` in the client. It owns the control's height, which
+ * Chrome does not take from a select's line height (it gave 33px, `docs/05`
+ * "Form control height"): `form` is a form control's 36px, `inline` the 28px of
+ * a control standing in a card's label rows. Three fixes in September (dabdfbb,
+ * b7000ce, 183e5c6) each added that height to one copy of a hand-written select
+ * class, so `npm run lint` now refuses a raw `<select>` anywhere but here
+ * (`scripts/check-design-tokens.mjs`, rule `no-raw-select`). The rest of the
+ * look stays the caller's, which is where its variants (invalid, disabled,
+ * full width) already live.
+ */
+export function Select({
+  height = "form",
+  className = "",
+  ref,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { height?: "form" | "inline"; ref?: Ref<HTMLSelectElement> }) {
+  const minimum = height === "inline" ? "min-h-control-inline" : "min-h-control";
+  return <select ref={ref} {...props} className={`${minimum} ${className}`.trim()} />;
 }

@@ -39,7 +39,7 @@ import {
 import { CONTROL } from "./application-chrome";
 import { QUIET } from "./document-row";
 import { InterviewRecordings, ROW } from "./interview-recordings";
-import { Button, Mono, Panel } from "./ui";
+import { Button, Mono, Panel, Select } from "./ui";
 
 /** What saving an entry did to where the application stands: moved it, dated a step passed over, or put a date right. */
 export type StandingChange = "moved" | "added" | "corrected";
@@ -348,13 +348,13 @@ function InterviewForm({
         </label>
         <label className="grid gap-4 min-w-0">
           <span className="text-small text-text-secondary">Round</span>
-          <select name="round" value={round} onChange={(event) => setRound(event.target.value as InterviewRound)} className={CONTROL}>
+          <Select name="round" value={round} onChange={(event) => setRound(event.target.value as InterviewRound)} className={CONTROL}>
             {INTERVIEW_ROUNDS.map((value) => (
               <option key={value} value={value}>
                 {ROUND_LABEL[value]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       <label className="grid gap-4 min-w-0">

@@ -12,6 +12,10 @@
  *      one: see `checkMarkBase` below.
  *   4. Both themes define every colour, and every text token reads at 4.5:1 on
  *      every surface in each: see `checkThemes` below.
+ *   5. No raw `<select>` outside `components/ui.tsx`. `Select` there owns the
+ *      control height Chrome does not give a native select, which three fixes
+ *      once added to three copies of a select class one at a time (docs/06,
+ *      2026-12-12).
  *
  * Run by `npm run lint`. See docs/06, 2026-08-30, for why this is a script
  * rather than `eslint-plugin-tailwindcss`.
@@ -22,6 +26,9 @@ import { join, relative } from "node:path";
 const ROOT = new URL("..", import.meta.url).pathname;
 const CLIENT = join(ROOT, "src/client");
 const THEME = join(CLIENT, "theme.css");
+const UI = join(CLIENT, "components/ui.tsx");
+/** A native select element, opened in JSX. */
+const RAW_SELECT = /<select\b/g;
 
 /** `bg-[#fff]`, `p-[13px]`, `w-[calc(100%-2px)]` — a utility with a bracket. */
 const ARBITRARY = /(?:^|[\s"'`])(?:-?[a-z][a-z0-9]*(?:-[a-z0-9]+)*)-\[[^\]]+\]/g;
@@ -55,6 +62,17 @@ function check(path) {
         found: match[0].trim(),
         why: "Arbitrary values are how the forbidden list dies. Add a token to theme.css instead.",
       });
+    }
+    if (path !== UI) {
+      for (const match of line.matchAll(RAW_SELECT)) {
+        failures.push({
+          path,
+          line: index + 1,
+          rule: "no-raw-select",
+          found: match[0],
+          why: 'Use `Select` from src/client/components/ui.tsx (height="inline" in a card\'s label rows). It owns the control height a raw select loses in Chrome.',
+        });
+      }
     }
     if (path !== THEME) {
       for (const match of line.matchAll(RAW_COLOR)) {
