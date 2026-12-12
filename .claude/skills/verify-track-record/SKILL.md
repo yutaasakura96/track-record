@@ -22,6 +22,8 @@ npm run verify -- up --seed demo     # rebuild track_record_verify, sign in, see
 
 - `--seed demo` loads the invented demo record (Kenji Moriyama and four applications) in about 15
   seconds. Leave it out to get an empty record that starts on the profile form.
+- The demo is dated from the real today, so ages and "gone quiet" read as the fixture means them.
+  `--seed-date 2026-06-20` pins the day the e2e seed uses, for a check that needs fixed dates.
 - `--keep` reuses the database as it is (no rebuild, no seed).
 - `--no-build` skips `vite build`. Use it only when no client code changed since the last `up`.
 

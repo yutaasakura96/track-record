@@ -28,11 +28,13 @@ Preconditions: baseline (`up --seed demo`).
   .claude/skills/verify-track-record/journeys/open-application.ts`. It passes when the URL matches
   `/applications/app_` and the H1 contains "Northwind Clinics Cloud". Proven 2026-12-12. Evidence: `after-1-list.png`,
   then the detail's `.png` and `.aria.txt`.
-- **Filter.** A journey clicks the "Gone quiet 2" button. It passes when the button has
-  `aria-pressed="true"` and exactly two links named `Open …` remain. Proven 2026-12-12.
+- **Filter.** A journey clicks the "Gone quiet 1" button. It passes when the button has
+  `aria-pressed="true"` and exactly one link named `Open …` remains, "Open Harbor Ledger". This
+  holds on the day `up` seeds; with `--seed-date 2026-06-20` it was "Gone quiet 2". Proven 2026-12-12.
 
 ## Gotchas
 
-- Ages ("177 days ago") depend on today's date against the seed's fixed 2026-06-20, so they grow
-  every day. Never assert on them.
+- The seed is dated from the day `up` runs, so ages ("Last change 2 days ago") and the gone-quiet
+  count hold only for that day. Never assert on an age. With `--seed-date 2026-06-20` they grow
+  every day after it instead.
 - Application ids are random per seed. Find rows by their accessible name, never by id.
