@@ -63,7 +63,8 @@ test("sign-in button to a downloaded PDF", async ({ browser, page, baseURL }) =>
   //     card is asked for by what only a card carries.
   const card = app.locator("article[data-fact-card]").filter({ hasText: CLAIM });
   await expect(card).toBeVisible();
-  await expect(card).toContainText("accepted · measured · restricted");
+  // What it means for the documents, in words, not the enum values (#214).
+  await expect(card).toContainText("In your documents, client unnamed · Backed by a number");
   await app.getByRole("button", { name: "Done", exact: true }).first().click();
 
   // 5 · Generate the English résumé from Home's next step, and read the proposal.

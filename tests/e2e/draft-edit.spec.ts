@@ -36,6 +36,8 @@ test("a draft is edited by hand and lands as two versions, with no regeneration"
 
   // 1 · The review of a first draft offers Edit draft, and says what needs no regeneration.
   await expect(page.getByRole("button", { name: "Accept as v1" })).toBeEnabled({ timeout: 30_000 });
+  // Folded under "For your information" since #213.
+  await page.getByText("For your information").click();
   await expect(page.getByText(/come from your/).first()).toBeVisible();
   await expect(page.getByText(/needs no regenerating/).first()).toBeVisible();
   const proposalId = new URL(page.url()).pathname.split("/").pop()!;
