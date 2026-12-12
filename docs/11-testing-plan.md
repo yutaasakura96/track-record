@@ -699,6 +699,10 @@ from Word and read page by page. The grid's columns line up on both pages, the p
 cell, the 学歴・職歴 header repeats at the top of page 2, and no row splits across the break. What a
 physical printer does to the margins is not covered; the PDF is what a printer is sent.
 
+**Item 3 was read on 2026-12-12** against the accepted production 職務経歴書 and Japanese story (#117):
+the 職務経歴書 keeps its two voices apart and reads as Japanese business writing, but both documents told
+finished work with 〜ています. That is now a register rule (`docs/06`, that date).
+
 **Item 4 is runnable, and its structural half was run on 2026-09-13** against the first generated
 pair. Both stories became `buildable` that day. The structure is not a judgement and is not read by
 hand: both are generated from one computed chapter plan and a generation whose chapters do not match
