@@ -12,6 +12,10 @@ Run it: `npm run db:up` (Postgres + the Neon HTTP proxy, and all three databases
 on a first run, then `npm run dev:worker` and `npm run dev`. `npm test` needs the database up; the client screen tests
 alone (`npx vitest run --project client`) do not.
 To see signed-in screens locally, follow `docs/12-deployment-devops.md` §8 and run `npm run dev:session`.
+**To verify a UI or API change, use `npm run verify`** (`.claude/skills/verify-track-record/SKILL.md`):
+the built app on its own `track_record_verify` database and port 8789, with an invented demo record,
+a stubbed model, and screenshots, ARIA snapshots and errors kept in `.verify/evidence/`. It refuses
+any other database, so never verify against the dev worker, which holds the real record.
 `npm run build` runs the design-token check, the type check and the client build, in that order.
 `npm run measure -- --latest` prints the experience-section figures every register decision in the
 decision log is argued against — count, mean length, share carrying a number. **Do not rebuild it
