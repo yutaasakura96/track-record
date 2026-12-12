@@ -237,6 +237,8 @@ export interface Employer {
   businessDescription: string | null;
   /** 事業内容 as the 職務経歴書 prints it. */
   businessLineJa: string | null;
+  /** Clients documents may name, one per line. */
+  namedClients: string | null;
   capitalYen: number | null;
   headcount: number | null;
   employmentType: "full_time" | "contract" | "dispatch" | "part_time" | "independent";

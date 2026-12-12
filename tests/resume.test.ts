@@ -965,6 +965,14 @@ describe("an employer's context line and Technologies line (issue #177)", () => 
     expect(resumeOverLimit(content).map((o) => o.kind)).toEqual(["context"]);
   });
 
+  it("names a client the author cleared, on the employer's line and in the rules (issue #177)", () => {
+    const named = { ...spec, register: RENDER_DEFINITIONS.english_resume.register, employers: spec.employers.map((e, i) => (i === 0 ? { ...e, namedClients: ["Kakuu Motors"] } : e)) };
+    const prompt = buildGenerationPrompt(named);
+    expect(prompt).toContain("· clients that may be named: Kakuu Motors");
+    expect(prompt).toContain("The one exception is a client the Employers list gives as one that may be named");
+    expect(buildGenerationPrompt({ ...spec, register: "R" })).not.toContain("clients that may be named:");
+  });
+
   it("tells the model the context line is its to write and the technology list is not", () => {
     const prompt = buildGenerationPrompt({ ...spec, register: RENDER_DEFINITIONS.english_resume.register });
     expect(prompt).toContain("The first block may be one paragraph, the context line");

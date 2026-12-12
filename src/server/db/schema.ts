@@ -426,6 +426,12 @@ export const employers = pgTable("employers", {
    * read as the author's duties or as the company's marketing.
    */
   businessLineJa: text("business_line_ja"),
+  /**
+   * Clients served while employed here that documents may name, one per line
+   * (issue #177). Facts are generalised by default; a client listed here is
+   * named instead, because a well-known client is evidence in itself.
+   */
+  namedClients: text("named_clients"),
   /** e.g. 小売業 — appears on the 履歴書 職歴 line. */
   industryJa: text("industry_ja"),
   /** Where the job was, in English — `Tokyo`. The English résumé's job header carries it. */

@@ -118,7 +118,7 @@ export function buildGenerationPrompt(spec: RenderSpec): string {
         .join("");
       return `- id ${e.id} · ${e.name}${e.industry ? ` (${field(e.industry)})` : ""} · ${monthOf(e.startedOn)} – ${
         e.endedOn ? monthOf(e.endedOn) : "present"
-      } · ${EMPLOYMENT_WORDING[spec.language][e.employmentType]}${companyScale(e, spec.language)}${e.businessDescription ? ` · ${field(e.businessDescription)}` : ""}${bulletsOf(e)}${held}`;
+      } · ${EMPLOYMENT_WORDING[spec.language][e.employmentType]}${companyScale(e, spec.language)}${e.businessDescription ? ` · ${field(e.businessDescription)}` : ""}${e.namedClients?.length ? ` · clients that may be named: ${e.namedClients.join(", ")}` : ""}${bulletsOf(e)}${held}`;
     })
     .join("\n");
   // A Japanese document takes the author's Japanese summary as written, and
@@ -238,7 +238,7 @@ Rules:
 - Employer names, role titles and every employment date come from the Employers list below and from nowhere else. Do not infer any of them from the wording of a fact, and do not restate a date less precisely than the list gives it.
 - Group a fact under the employer whose id it carries. A fact carrying no employer id must not be placed under one.
 - You may write one block from several facts, and the register below says when to. What you may not do is state something the facts together do not support: no cause they do not claim, no total they do not add up to, no outcome stronger than the strongest of them.
-- Facts marked restricted must be generalised: describe the work without naming the client or any system that identifies them.${
+- Facts marked restricted must be generalised: describe the work without naming the client or any system that identifies them. The one exception is a client the Employers list gives as one that may be named: name it, exactly as written there, wherever the work for it is described, including an employer's context line.${
     spec.unnamedClients?.length
       ? `\n- These client names are never written, in any spelling, language or abbreviation, whatever a fact says: ${spec.unnamedClients.join(", ")}. A document that writes one is refused.`
       : ""

@@ -387,6 +387,9 @@ export async function collectRenderInputs(
   // budget is not one of those filters: a skill the author curated stays on the
   // list when the fact naming it was not the one sent.
   const curation = definition.skillsSection ? await curatedGroups(db, userId) : [];
+  // The résumé's Technologies lines are filtered by the curation although the
+  // résumé writes no skills section (issue #177).
+  const stackCuration = kind === "english_resume" ? await curatedGroups(db, userId) : [];
   // The 履歴書's gaps, for the stories alone (`RenderSpec.careerGaps`). Read
   // through the 履歴書's own record so they are the gaps its table shows,
   // after ITS exclusions rather than this render's.
@@ -470,6 +473,7 @@ export async function collectRenderInputs(
         businessDescription: e.businessDescription,
         // The line the 職務経歴書 prints as 事業内容 (issue #177). A Japanese render's alone.
         businessLineJa: definition.language === "ja" ? e.businessLineJa : null,
+        namedClients: (e.namedClients ?? "").split(/\r?\n/).map((name) => name.trim()).filter(Boolean),
         employmentType: e.employmentType,
         // 資本金 and 従業員数. Carried on the employer row since the schema was
         // first drawn and read by nothing until the 職務経歴書 register existed
@@ -579,6 +583,7 @@ export async function collectRenderInputs(
       // Every project's, left out of this document or not: a fact can name the
       // client of a project the document leaves out (issue #177).
       unnamedClients: unnamedClients(projectRows),
+      stackCuration: stackCuration.length > 0 ? curationForRender(stackCuration, renderable) : null,
       // With nothing curated, the section is still bounded: the first real
       // record named about 800 technologies, and a section written "from the
       // facts" had nothing to stop it listing all of them. Ranked over every
@@ -958,7 +963,7 @@ export function settleContent(written: RenderContent, inputs: RenderInputs, toda
   // from what their blocks cite in the same way (issue #177).
   const assemble = (c: RenderContent) =>
     inputs.spec.kind === "english_resume"
-      ? withResumeTechnologies(c, inputs.spec, inputs.facts)
+      ? withResumeTechnologies(c, { curatedSkills: inputs.spec.stackCuration ?? inputs.spec.curatedSkills }, inputs.facts)
       : inputs.spec.kind === "shokumu_keirekisho"
       ? withRecordSections(
           withTechStacks(boundShokumuLists(shapeShokumuContent(c, inputs.spec), inputs.spec, inputs.facts), inputs.spec, inputs.facts),

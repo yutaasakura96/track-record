@@ -205,6 +205,7 @@ each only when filled (decision log, 2026-10-18).
 | `name_latin` | text | yes | `null` | For the English résumé |
 | `business_description` | text | yes | `null` | What the company does, as context for the generation prompts. Not printed since issue #177 |
 | `business_line_ja` | text | yes | `null` | 事業内容 as the 職務経歴書 prints it: one factual line of at most 80 characters, which the author writes and confirms once. Null prints no 事業内容 row (issue #177) |
+| `named_clients` | text | yes | `null` | Clients from this job that documents may name, one per line, as they are to be written. Given to every prompt on the employer's line; every other client is generalised (issue #177) |
 | `industry_ja` | text | yes | `null` | e.g. 小売業. Sent to the generation prompts; not printed in the 履歴書 職歴 row since issue #177 |
 | `city` | text | yes | `null` | In English, e.g. `Tokyo`. The English résumé's job header prints it. Generation, the page and every download refuse when an included employer has none, or has no titled role; generation also refuses a value in Japanese script. Each message names the employer (#107, `docs/06` 2026-10-22) |
 | `capital_yen` | bigint | yes | `null` | **資本金**, in yen |
