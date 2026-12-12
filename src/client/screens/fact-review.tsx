@@ -41,7 +41,7 @@ import {
   type LikelyMatch,
   type SourceText,
 } from "../api";
-import { Button, Chip, FilterPill, Mono, MonoId, Notice, ProgressBar, SegmentedControl } from "../components/ui";
+import { Button, Chip, FilterPill, Mono, MonoId, Notice, ProgressBar, SegmentedControl, Select } from "../components/ui";
 import { ExtractionProgress } from "../components/extraction-progress";
 import { FlagLine } from "../components/flags";
 import { NextStep } from "../components/screen-intro";
@@ -1431,11 +1431,12 @@ function EmployerPicker({
           No employers recorded — add one under Record.
         </span>
       ) : (
-        <select
+        <Select
+          height="inline"
           aria-label="Employer"
           value={value ?? ""}
           onChange={(event) => onChange(event.target.value || null)}
-          className="min-h-control-inline bg-surface-raised border border-border-control rounded-control px-8 py-4 text-smaller text-text-secondary outline-none focus:shadow-ring"
+          className="bg-surface-raised border border-border-control rounded-control px-8 py-4 text-smaller text-text-secondary outline-none focus:shadow-ring"
         >
           <option value="">Unfiled</option>
           {items.map((employer) => (
@@ -1443,7 +1444,7 @@ function EmployerPicker({
               {employer.nameLatin ?? employer.nameJa}
             </option>
           ))}
-        </select>
+        </Select>
       )}
     </div>
   );

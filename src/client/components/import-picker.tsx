@@ -18,7 +18,7 @@ import {
   type Project,
 } from "../api";
 import { IMPORT_ACCEPT, IMPORT_TYPES_CHOICE, MAX_BATCH_BYTES, importRefusal } from "~/shared/import-file";
-import { Button, Chip, Dot } from "./ui";
+import { Button, Chip, Dot, Select } from "./ui";
 
 export { IMPORT_ACCEPT };
 
@@ -243,7 +243,7 @@ function ImportList({
                 {projects.length > 0 ? (
                   <label className="flex items-center gap-8 text-smaller text-text-dim">
                     File it under
-                    <select
+                    <Select
                       className={SELECT_CONTROL}
                       value={row.projectId}
                       onChange={(event) => onChange(row.key, { projectId: event.target.value })}
@@ -254,13 +254,13 @@ function ImportList({
                           {project.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 ) : null}
                 {employers.length > 0 ? (
                   <label className="flex items-center gap-8 text-smaller text-text-dim">
                     Employer
-                    <select
+                    <Select
                       className={SELECT_CONTROL}
                       value={row.employerId}
                       onChange={(event) => onChange(row.key, { employerId: event.target.value })}
@@ -271,7 +271,7 @@ function ImportList({
                           {employerLabel(employer)}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </label>
                 ) : null}
               </>

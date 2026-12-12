@@ -44,7 +44,7 @@ import { InterviewsPanel, type StandingChange } from "../components/interviews-p
 import { PractisePanel } from "../components/practise-panel";
 import { ReadFailure, RefreshFailure } from "../components/read-failure";
 import { NextStep } from "../components/screen-intro";
-import { Button, Panel } from "../components/ui";
+import { Button, Panel, Select } from "../components/ui";
 import { useFlashStore } from "../stores/flash";
 import {
   APPLICATION_STEPS,
@@ -354,7 +354,8 @@ function Body({ application }: { application: Application }) {
                 ) : null}
                 <label className="inline-flex items-center gap-6 text-small text-text-muted">
                   or set
-                  <select
+                  <Select
+                    height="inline"
                     aria-label="Set another step"
                     value=""
                     disabled={busy}
@@ -369,7 +370,7 @@ function Body({ application }: { application: Application }) {
                         {STATUS_LABEL[step]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <span className="ml-auto flex gap-8">
                   <Button variant="ghost" onClick={() => void set("rejected")} disabled={busy} disabledReason="Saving…">

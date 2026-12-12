@@ -40,7 +40,7 @@ import {
   type Project,
   type Role,
 } from "../api";
-import { Button, Chip, Mono, Panel } from "../components/ui";
+import { Button, Chip, Mono, Panel, Select } from "../components/ui";
 import { Sidebar } from "../components/sidebar";
 import { ScreenIntro } from "../components/screen-intro";
 import { currentMonth, fromMonth, toMonth } from "~/shared/calendar";
@@ -1344,7 +1344,7 @@ function EntityField({
       </span>
 
       {spec.type === "select" ? (
-        <select name={spec.name} defaultValue={defaultValue} aria-invalid={invalid} className={`${CONTROL} ${border} min-w-0`}>
+        <Select name={spec.name} defaultValue={defaultValue} aria-invalid={invalid} className={`${CONTROL} ${border} min-w-0`}>
           {spec.optional ? <option value="">—</option> : null}
           {spec.unset ? <option value="">{spec.unset}</option> : null}
           {options.map((option) => (
@@ -1352,7 +1352,7 @@ function EntityField({
               {option.label}
             </option>
           ))}
-        </select>
+        </Select>
       ) : spec.type === "textarea" ? (
         <textarea
           name={spec.name}
