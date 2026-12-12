@@ -156,6 +156,8 @@ export interface RenderSpec {
     businessDescription: string | null;
     /** 事業内容 as the 職務経歴書 prints it (issue #177). Set on the Japanese renders; absent elsewhere. */
     businessLineJa?: string | null;
+    /** Clients the author has cleared documents to name (issue #177). Absent is none. */
+    namedClients?: string[];
     /** 雇用形態. Printed beside the employer in every prompt; the 職務経歴書 writes it (issue #117). */
     employmentType: "full_time" | "contract" | "dispatch" | "part_time" | "independent";
     /**
@@ -281,6 +283,13 @@ export interface RenderSpec {
    * writes one is refused. Absent is none.
    */
   unnamedClients?: string[];
+  /**
+   * The author's skills curation, for the English résumé's Technologies lines
+   * alone (`withResumeTechnologies`). The résumé prints its Skills block from
+   * the record, so it never has `curatedSkills`; this carries the curation to
+   * the filter without putting it in the prompt.
+   */
+  stackCuration?: { name: string; nameJa: string | null; skills: string[] }[] | null;
   /**
    * With nothing curated, the skills a render with a skills section may name:
    * the best-evidenced of what its facts and certifications name, each once

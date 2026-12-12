@@ -33,6 +33,14 @@ export const employerBody = z.object({
   /** In English: the English résumé's job header prints it. */
   city: z.string().trim().nullish(),
   businessDescription: z.string().trim().nullish(),
+  /** Clients documents may name, one per line (issue #177). */
+  namedClients: z
+    .string()
+    .nullish()
+    .transform((value) => {
+      const lines = (value ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      return lines.length > 0 ? lines.join("\n") : null;
+    }),
   /** 事業内容 as the 職務経歴書 prints it: one line, confirmed by the author. */
   businessLineJa: z
     .string()

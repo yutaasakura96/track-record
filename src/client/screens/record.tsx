@@ -200,6 +200,14 @@ const EMPLOYERS: Section = {
       hint: "One short factual line the 職務経歴書 prints under the employer, e.g. 国内向け物流事業. Without it, no 事業内容 row is printed.",
     },
     {
+      name: "namedClients",
+      label: "Clients that may be named · 記載可の顧客名",
+      type: "textarea",
+      optional: true,
+      wide: true,
+      hint: "Clients from this job your documents may name, one per line, as they should be written (e.g. Nissan). Every other client is described in general terms.",
+    },
+    {
       name: "leavingReasonJa",
       label: "退職理由 · Reason for leaving",
       optional: true,

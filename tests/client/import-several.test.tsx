@@ -30,7 +30,7 @@ const employer = (id: string, nameLatin: string): Employer => ({
   id,
   nameJa: "株式会社テスト",
   nameLatin,
-  businessDescription: null, businessLineJa: null,
+  businessDescription: null, businessLineJa: null, namedClients: null,
   industryJa: null, city: null,
   capitalYen: null,
   headcount: null,
