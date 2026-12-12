@@ -356,3 +356,11 @@ describe("what the drafts of 2026-12-11 got wrong, held as register text", () =>
     expect(RENDER_DEFINITIONS.shokumu_keirekisho.register).toContain("It opens on the current work");
   });
 });
+
+describe("what the 履歴書 draft of 2026-12-12 got wrong, held as register text", () => {
+  it("tells the 履歴書's through-line from the current work, with an earlier field as a closing clause", () => {
+    const register = RENDER_DEFINITIONS.rirekisho.register;
+    expect(register).toContain("The through-line is told from the current work");
+    expect(register).toContain("An earlier career in another field is a clause near the end");
+  });
+});
