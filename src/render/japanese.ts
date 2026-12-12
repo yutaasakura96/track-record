@@ -60,8 +60,12 @@ export interface JapaneseEmployer {
   endedOn: string | null;
   /** Oldest first. */
   roles: { title: string; startedOn: string; endedOn: string | null }[];
-  /** 事業内容, 資本金 in yen and 従業員数: printed under the header by the laid-out 職務経歴書. */
-  businessDescription?: string | null;
+  /**
+   * 事業内容, 資本金 in yen and 従業員数: printed under the header by the
+   * laid-out 職務経歴書. 事業内容 is the author's confirmed line
+   * (`business_line_ja`), never the stored description (issue #177).
+   */
+  businessLineJa?: string | null;
   capitalYen?: number | null;
   headcount?: number | null;
 }
@@ -184,7 +188,7 @@ export const LAID_OUT_EXPERIENCE_HEADING = "職務経歴";
 /** The record's rows under an employer's header: 事業内容, then 資本金・従業員数. */
 export function employerRecordRows(employer: JapaneseEmployer): { kind: "row"; text: string; factIds: string[] }[] {
   const rows: { kind: "row"; text: string; factIds: string[] }[] = [];
-  const business = employer.businessDescription?.trim();
+  const business = employer.businessLineJa?.trim();
   if (business) rows.push({ kind: "row", text: `事業内容：${business}`, factIds: [] });
   const scale = [
     employer.capitalYen ? `資本金：${capitalInJapanese(employer.capitalYen)}` : null,

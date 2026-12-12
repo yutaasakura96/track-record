@@ -186,11 +186,18 @@ const EMPLOYERS: Section = {
     { name: "headcount", label: "従業員数 · Headcount", type: "number", optional: true },
     {
       name: "businessDescription",
-      label: "事業内容 · Business description",
+      label: "会社概要 · About the company",
       type: "textarea",
       optional: true,
       wide: true,
-      hint: "One paragraph. The 職務経歴書 opens each employer with it.",
+      hint: "Context for writing the documents. It is not printed.",
+    },
+    {
+      name: "businessLineJa",
+      label: "事業内容（職務経歴書） · Business, as printed",
+      optional: true,
+      wide: true,
+      hint: "One short factual line the 職務経歴書 prints under the employer, e.g. 国内向け物流事業. Without it, no 事業内容 row is printed.",
     },
     {
       name: "leavingReasonJa",
@@ -250,6 +257,14 @@ const PROJECTS: Section = {
       type: "checkbox",
       wide: true,
       hint: "Off by default. Turning it on overrides the standing rule for this project only.",
+    },
+    {
+      name: "clientNames",
+      label: "Client name · 顧客名",
+      type: "textarea",
+      optional: true,
+      wide: true,
+      hint: "The client's name and any other spelling, one per line. While the box above is off, a document that names the client is refused, not offered.",
     },
   ],
 };

@@ -472,6 +472,22 @@ describe("generation is blocked rather than producing an empty document", () => 
     expect((await client.post("/api/renders/english_resume/generate")).status).toBe(202);
   });
 
+  it("refuses a hand edit that names a client not cleared to be named (issue #177)", async () => {
+    const record = await seedRecord();
+    const created = (await (await generate(resumeFrom([{ text: "Rebuilt a ledger", factIds: [record.measuredPublic.id] }]))).json()) as { proposalId: string };
+    await client.post(`/api/proposals/${created.proposalId}/accept`);
+    await client.post("/api/projects", { name: "Ledger rebuild", clientNames: "Kakuu Motors" });
+    const v1 = (await client.json<{ items: { kind: string; currentVersionId: string }[] }>("/api/renders")).items.find((r) => r.kind === "english_resume")!.currentVersionId;
+    const { content } = await client.json<{ content: RenderContent }>(`/api/renders/english_resume/versions/${v1}`);
+    const withText = (text: string) => ({ sections: content.sections.map((s) => ({ ...s, blocks: s.blocks.map((b) => ({ ...b, text })) })) });
+
+    const naming = await client.post("/api/renders/english_resume/versions", { basedOnVersionId: v1, content: withText("Rebuilt the kakuu motors ledger") });
+    expect(naming.status).toBe(422);
+    expect(((await naming.json()) as { error: { message: string } }).error.message).toMatch(/names a client you have not cleared/);
+    const general = await client.post("/api/renders/english_resume/versions", { basedOnVersionId: v1, content: withText("Rebuilt an automaker's ledger") });
+    expect(general.status).toBe(201);
+  });
+
   it("states the reason when nothing has been accepted", async () => {
     const response = await client.post("/api/renders/english_resume/generate");
     expect(response.status).toBe(428);
@@ -1421,6 +1437,39 @@ describe("a Japanese document is checked before it is offered", () => {
     );
     return { proposalId, proposal };
   }
+
+  it("retries a document that names a client not cleared to be named, then refuses it, in code (issue #177)", async () => {
+    await seedRecord();
+    await client.post("/api/projects", { name: "Ledger rebuild", clientNames: "架空重工\nKakuu Heavy" });
+    const NAMING = rirekishoFrom("架空重工の基盤刷新を担当しました。", []);
+    const LATIN = rirekishoFrom("KAKUU HEAVYの受発注データの移行を担当しました。", []);
+    const { proposal } = await generateAttempts(NAMING, LATIN);
+    expect(model.generationInputs).toHaveLength(2);
+    expect(proposal.generationStatus).toBe("failed");
+    expect(proposal.error!.message).toMatch(/named a client you have not cleared to be named, twice/);
+    expect(proposal.error!.message).not.toContain("架空重工");
+    // The prompt names them as never to be written.
+    expect(model.generationInputs[0]!.spec.unnamedClients).toEqual(["架空重工", "Kakuu Heavy"]);
+  });
+
+  it("offers the clean retry, and lets a client cleared on its project be named", async () => {
+    await seedRecord();
+    const project = (await (await client.post("/api/projects", { name: "Ledger rebuild", clientNames: "架空重工" })).json()) as { id: string };
+    const NAMING = rirekishoFrom("架空重工の基盤刷新を担当しました。", []);
+    expect((await generateAttempts(NAMING, CLEAN)).proposal.generationStatus).toBe("ready");
+    await client.patch(`/api/projects/${project.id}`, { clientIsNamed: true });
+    await client.post(`/api/proposals/${(await client.json<{ items: { id: string }[] }>("/api/proposals?kind=rirekisho")).items[0]!.id}/dismiss`);
+    expect((await generateAttempts(NAMING)).proposal.generationStatus).toBe("ready");
+  });
+
+  it("refuses before the model call when a project's own name names its client", async () => {
+    await seedRecord();
+    await client.post("/api/projects", { name: "Kakuu Heavy ledger rebuild", clientNames: "Kakuu Heavy" });
+    const response = await client.post("/api/renders/english_resume/generate");
+    expect(response.status).toBe(428);
+    expect(((await response.json()) as { error: { message: string } }).error.message).toMatch(/A project name in your record names a client/);
+    expect(model.generationInputs).toHaveLength(0);
+  });
 
   it("retries 御社 once, and the clean document that follows is the proposal", async () => {
     await seedRecord();

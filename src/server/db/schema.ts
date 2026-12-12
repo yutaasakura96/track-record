@@ -419,6 +419,13 @@ export const employers = pgTable("employers", {
   nameJa: text("name_ja").notNull(),
   nameLatin: text("name_latin"),
   businessDescription: text("business_description"),
+  /**
+   * 事業内容 as the 職務経歴書 prints it: one short factual line the author
+   * writes and confirms once (issue #177). `business_description` is context
+   * for the prompts and is never printed, because a stored description can
+   * read as the author's duties or as the company's marketing.
+   */
+  businessLineJa: text("business_line_ja"),
   /** e.g. 小売業 — appears on the 履歴書 職歴 line. */
   industryJa: text("industry_ja"),
   /** Where the job was, in English — `Tokyo`. The English résumé's job header carries it. */
@@ -464,6 +471,12 @@ export const projects = pgTable("projects", {
   endedOn: date("ended_on", { mode: "string" }),
   /** Per-project override of the "client identity is not named" default. */
   clientIsNamed: boolean("client_is_named").notNull().default(false),
+  /**
+   * The client's name, and any other spelling of it, one per line (issue
+   * #177). While `client_is_named` is false, a document that writes one is
+   * refused, whoever wrote it: the rule is a check, not only a prompt line.
+   */
+  clientNames: text("client_names"),
   ...timestamps,
 }, (t) => [index("projects_user_employer_idx").on(t.userId, t.employerId)]);
 

@@ -6,6 +6,7 @@
  * fork the waiting-proposal rule, the profile gate, the unique-index race or
  * the staleness arithmetic. Every query filters by `user_id`.
  */
+import { writesName } from "~/render/client-names";
 import { placeholderFields, placeholderMessage } from "~/shared/placeholder-pii";
 import { and, desc, eq, getTableColumns, ne, sql } from "drizzle-orm";
 import { applications, facts, profiles, renderProposals, renderVersions, renders } from "../db/schema";
@@ -364,6 +365,20 @@ export async function refuseUngeneratable(
       if (error instanceof ResumeAssemblyError) throw resumeRefusal(error, "precondition_failed", ["english_resume"]);
       throw error;
     }
+  }
+  // A record name that writes a client not cleared to be named is printed by
+  // code, so no retry of the model could fix it (issue #177).
+  const clients = inputs.spec.unnamedClients ?? [];
+  const recordNames = [
+    ...inputs.spec.employers.map((e) => ({ what: "employer", name: e.name })),
+    ...inputs.spec.projects.map((p) => ({ what: "project", name: p.name })),
+  ];
+  const leaking = recordNames.find((r) => clients.some((client) => writesName(r.name, client)));
+  if (leaking) {
+    throw preconditionFailed(
+      `A ${leaking.what} name in your record names a client you have not cleared to be named, and every document prints it. Rename the ${leaking.what}, or allow the client to be named on its project.`,
+      [leaking.what === "employer" ? "employers" : "projects"],
+    );
   }
   // The tool never silently produces an empty document.
   if (inputs.facts.length === 0) {

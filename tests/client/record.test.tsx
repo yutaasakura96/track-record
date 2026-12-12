@@ -29,7 +29,7 @@ const QORVANE: Employer = {
   nameJa: "株式会社クオーヴェイン",
   nameLatin: "Qorvane KK",
   industryJa: null, city: null,
-  businessDescription: null,
+  businessDescription: null, businessLineJa: null,
   capitalYen: null,
   headcount: null,
   employmentType: "full_time",
@@ -71,7 +71,7 @@ const LEDGER: Project = {
   summaryJa: null,
   startedOn: "2022-01-01",
   endedOn: "2023-06-01",
-  clientIsNamed: false,
+  clientIsNamed: false, clientNames: null,
 };
 
 const PROFILE = {
@@ -427,7 +427,7 @@ describe("adding a job", () => {
       endedOn: null,
       capitalYen: null,
       headcount: null,
-      businessDescription: null,
+      businessDescription: null, businessLineJa: null,
       leavingReasonJa: null,
     });
     expect(within(work).queryByRole("alert")).toBeNull();

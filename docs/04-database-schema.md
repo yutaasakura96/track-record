@@ -203,7 +203,8 @@ each only when filled (decision log, 2026-10-18).
 | `user_id` | text | no | — | FK → `users.id` **cascade** |
 | `name_ja` | text | no | — | 株式会社… |
 | `name_latin` | text | yes | `null` | For the English résumé |
-| `business_description` | text | yes | `null` | 事業内容 — the 職務経歴書 paragraph |
+| `business_description` | text | yes | `null` | What the company does, as context for the generation prompts. Not printed since issue #177 |
+| `business_line_ja` | text | yes | `null` | 事業内容 as the 職務経歴書 prints it: one factual line of at most 80 characters, which the author writes and confirms once. Null prints no 事業内容 row (issue #177) |
 | `industry_ja` | text | yes | `null` | e.g. 小売業. Sent to the generation prompts; not printed in the 履歴書 職歴 row since issue #177 |
 | `city` | text | yes | `null` | In English, e.g. `Tokyo`. The English résumé's job header prints it. Generation, the page and every download refuse when an included employer has none, or has no titled role; generation also refuses a value in Japanese script. Each message names the employer (#107, `docs/06` 2026-10-22) |
 | `capital_yen` | bigint | yes | `null` | **資本金**, in yen |
@@ -257,6 +258,7 @@ The only entity that uses the import pipeline.
 | `started_on` | date | yes | |
 | `ended_on` | date | yes | |
 | `client_is_named` | boolean | no | Default `false`. Per-project override of the "client identity is not named" default |
+| `client_names` | text | yes | The client's name and other spellings, one per line. While `client_is_named` is false, a document that writes one is refused, generated or edited (issue #177, `src/render/client-names.ts`) |
 
 **The nullable `employer_id` is load-bearing.** The English résumé places independent projects in
 Projects, separate from Experience (`03` §6).

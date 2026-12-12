@@ -48,6 +48,7 @@ import {
   type JapaneseDefect,
 } from "~/render/japanese";
 import { bulletBudget, rankedSkills, withResumeTechnologies } from "~/render/resume";
+import { CLIENT_DEFECT_REASON, clientDefect, unnamedClients, type ClientDefect } from "~/render/client-names";
 import { boundShokumuLists } from "~/render/skill-lists";
 import { PROSE_SECTION_KEYS, careerGaps, explainedGaps, tokyoToday } from "~/render/rirekisho";
 import { isChapteredStory } from "~/render/chapters";
@@ -467,6 +468,8 @@ export async function collectRenderInputs(
         startedOn: e.startedOn,
         endedOn: e.endedOn,
         businessDescription: e.businessDescription,
+        // The line the 職務経歴書 prints as 事業内容 (issue #177). A Japanese render's alone.
+        businessLineJa: definition.language === "ja" ? e.businessLineJa : null,
         employmentType: e.employmentType,
         // 資本金 and 従業員数. Carried on the employer row since the schema was
         // first drawn and read by nothing until the 職務経歴書 register existed
@@ -573,6 +576,9 @@ export async function collectRenderInputs(
       // facts as it did before S9. Rows that leave this render nothing is a
       // curation all the same, and becomes an empty list, never `null`.
       curatedSkills: curation.length > 0 ? curationForRender(curation, renderable) : null,
+      // Every project's, left out of this document or not: a fact can name the
+      // client of a project the document leaves out (issue #177).
+      unnamedClients: unnamedClients(projectRows),
       // With nothing curated, the section is still bounded: the first real
       // record named about 800 technologies, and a section written "from the
       // facts" had nothing to stop it listing all of them. Ranked over every
@@ -712,7 +718,7 @@ export interface GenerationStage {
   /** The language check's retry is the second. */
   attempt: 1 | 2;
   /** What the first attempt failed, on the second. */
-  firstDefect: EnglishDefect | JapaneseDefect | null;
+  firstDefect: EnglishDefect | JapaneseDefect | ClientDefect | null;
   /** A digest of what the step that started the draft read ({@link readDigest}): never the read itself. */
   read: string | null;
 }
@@ -920,7 +926,7 @@ export async function generateIntoProposal(args: GenerateArgs): Promise<Generati
 export type Settled =
   | { ok: true; content: RenderContent }
   /** `defect` is named when the content failed a language or record-name check; `null` for any other refusal. */
-  | { ok: false; defect: EnglishDefect | JapaneseDefect | null; reason: string };
+  | { ok: false; defect: EnglishDefect | JapaneseDefect | ClientDefect | null; reason: string };
 
 /**
  * Every deterministic check a finished document is held to before it lands on
@@ -969,8 +975,11 @@ export function settleContent(written: RenderContent, inputs: RenderInputs, toda
       reason: "This 職務経歴書 was not written with a section for each employer, so it was not offered for review. Generate it again.",
     };
   }
+  // A client not cleared to be named is checked first, and in every language
+  // (issue #177): a document that names one is retried once, then refused.
   const defectOf = (c: RenderContent) =>
-    inputs.spec.language === "en" ? englishDefect(c, inputs.spec) : japaneseDefect(c, inputs.spec, inputs.facts);
+    clientDefect(c, inputs.spec.unnamedClients ?? []) ??
+    (inputs.spec.language === "en" ? englishDefect(c, inputs.spec) : japaneseDefect(c, inputs.spec, inputs.facts));
   content = assemble(content);
   const defect = defectOf(content);
   if (defect !== null) return { ok: false, defect, reason: DEFECT_REASON[defect] };
@@ -998,7 +1007,11 @@ export function settleContent(written: RenderContent, inputs: RenderInputs, toda
 }
 
 /** The two checks name their defects apart, so one table reads either. */
-const DEFECT_REASON: Record<EnglishDefect | JapaneseDefect, string> = { ...ENGLISH_DEFECT_REASON, ...JAPANESE_DEFECT_REASON };
+const DEFECT_REASON: Record<EnglishDefect | JapaneseDefect | ClientDefect, string> = {
+  ...ENGLISH_DEFECT_REASON,
+  ...JAPANESE_DEFECT_REASON,
+  ...CLIENT_DEFECT_REASON,
+};
 
 const mixedDefectReason = (language: "en" | "ja"): string =>
   language === "en" ? MIXED_ENGLISH_DEFECT_REASON : MIXED_JAPANESE_DEFECT_REASON;
