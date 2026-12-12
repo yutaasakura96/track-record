@@ -8884,3 +8884,39 @@ part of this.
 - **Not done:** warning before the attempt that a job or project will be refused. The client would
   have to keep the server's counts in step, which the existing rule (`docs/10` Screen 4) declined.
 - **Verified:** `tests/client/record.test.tsx`, and on the verify instance.
+
+### [2026-12-12] An Account screen, with Sign out and Sign out of every device
+
+- **Context:** #215. There was no way to sign out from the app, though `docs/08` §3 chose database
+  sessions so that "sign out everywhere, now" would mean now. Connected apps sat at the foot of the
+  profile form, under a `Save and continue` that had nothing to do with it.
+- **Decision:** `/account`, reached from the sidebar's footer, which keeps its `Personal record`
+  label and is named `Account: <name>` for a screen reader. It shows the signed-in email, **Sign out**
+  (`POST /api/auth/sign-out`) and **Sign out of every device** (`POST /api/auth/revoke-sessions`,
+  asked once, this session included), both Better Auth's own endpoints, so no route is added.
+  Connected apps moved here. Signing out clears the client's cache and replaces the page with the
+  sign-in screen, so Back cannot show a record read under the ended session.
+- **Not done:** a usage view. Whether it is worth building turned on #208 and is #220.
+- **Verified:** `tests/sign-out.test.ts` (real sessions, the OIDC fixture), `tests/client/connected-apps.test.tsx`.
+
+### [2026-12-12] The app shows the Claude route, and says what its own Generate costs
+
+- **Context:** #208. The connector (#178–#186) lets Claude write, tailor, capture and read a posting
+  on the author's own plan, but the production app showed none of it: `Open in Claude` rendered only
+  in a development build, Connected apps said "No app is connected" with no way to connect, and every
+  Generate, Regenerate and Make-a-tailored button billed the deployment's key on one press with no word
+  of it.
+- **Decision:** `Write it in Claude` beside every document action, on Home, a document's page and an
+  application, including the three Make-a-tailored buttons (their prompt calls `tailor_document`
+  first). With a connector to reach, it opens the prompt to copy and the Claude Desktop link, and is
+  the stronger button; the app's own buttons go quiet and say `Uses this app's API credits.` With
+  none, it links to Account, where Connected apps now gives the connector address and the claude.ai
+  steps (`docs/specs/mcp-spike.md`, Connecting). One line beside the buttons says what they cost, as
+  do Read it and Explain this.
+- **Kept, not removed:** the in-app Generate. It still works without a connector, and import
+  extraction has no Claude path in the app yet. Removing it is a decision for once the connector
+  is the only way the author writes.
+- **Not verified:** that `claude.ai/new?q=` prefills the web composer; it is undocumented, so only the
+  Desktop link is offered and the prompt is there to copy.
+- **Verified:** `tests/client/open-in-claude.test.tsx`, `tests/client/connected-apps.test.tsx`,
+  `tests/client/overview.test.tsx`, and on the verify instance.

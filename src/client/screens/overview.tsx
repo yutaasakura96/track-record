@@ -36,6 +36,7 @@ import { Button } from "../components/ui";
 import { generateFailure } from "../components/generate-failure";
 import { ReadFailure, RefreshFailure } from "../components/read-failure";
 import { FlashLine } from "../components/flash-line";
+import { GenerateCostNote } from "../components/open-in-claude";
 import { Sidebar } from "../components/sidebar";
 import { ImportDropTarget, useImportPicker } from "../components/import-picker";
 import { relative } from "../format";
@@ -725,6 +726,8 @@ function CareerDocuments({
         </ul>
         {/* Beside every Regenerate, said once (`docs/06`, 2026-11-04). */}
         {shown.some((row) => row.currentVersionId || row.pendingProposalId) ? <FilledFromRecord className="mt-8" /> : null}
+        {/* Beside the app's own Generate buttons, once: what they cost, and the other way (#208). */}
+        {canGenerate && shown.some((row) => row.buildable) ? <GenerateCostNote className="mt-4" /> : null}
       </LanguagePanel>
     </Section>
   );

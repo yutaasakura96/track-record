@@ -10,6 +10,7 @@
 import { failureText, useConnections, useDisconnect, type Connection } from "../api";
 import { absolute, relative } from "../format";
 import { Button, Panel } from "./ui";
+import { useFlashStore } from "../stores/flash";
 
 const label = (connection: Connection) => connection.name ?? connection.host ?? "An unnamed app";
 
@@ -31,7 +32,7 @@ export function ConnectedApps() {
           {failureText(connections.error)}
         </p>
       ) : items.length === 0 ? (
-        <p className="mt-14 text-small text-text-faint">No app is connected.</p>
+        <ConnectInstructions />
       ) : (
         <ul className="mt-14 grid">
           {items.map((connection) => {
@@ -70,5 +71,41 @@ export function ConnectedApps() {
         </p>
       ) : null}
     </Panel>
+  );
+}
+
+/**
+ * How to connect Claude, said where the author looks for it (issue #208):
+ * before this the panel said only "No app is connected", and nothing in the
+ * app named the connector's address (`docs/specs/mcp-spike.md`, Connecting).
+ */
+function ConnectInstructions() {
+  const flash = useFlashStore((state) => state.show);
+  const address = `${window.location.origin}/api/mcp`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      flash("Copied the connector address.");
+    } catch {
+      flash("The address could not be copied. Select it and copy it by hand.");
+    }
+  };
+  return (
+    <div className="mt-14 grid gap-8">
+      <p className="text-small text-text-faint">No app is connected.</p>
+      <p className="text-small text-text-secondary">
+        To have Claude write your documents on your own Claude plan, instead of this app&apos;s API credits: in
+        claude.ai, add a custom connector in the connector settings, with this address. Claude then opens Track
+        Record&apos;s sign-in, and asks you to allow it.
+      </p>
+      <span className="flex flex-wrap items-center gap-8">
+        <code className="text-smaller text-text-strong bg-surface-raised border border-border-inner rounded-control px-8 py-4 select-all break-all">
+          {address}
+        </code>
+        <Button variant="ghost" onClick={() => void copy()}>
+          Copy the address
+        </Button>
+      </span>
+    </div>
   );
 }

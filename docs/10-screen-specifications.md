@@ -21,7 +21,11 @@ kept. There is no separate Imports row: imports are versions of a
 document and are listed on Screen 8.
 Active row: `bg hover`, `color text`, weight 500. An inactive row is `text-muted`. Footer: 22px
 circular avatar, name, and the literal label `Personal record` — the single-user posture stated in
-the interface.
+the interface. The footer is one link to **Account** (`/account`, #215), named `Account: <name>`
+for a screen reader: the signed-in Google email, **Sign out**, **Sign out of every device** (asked
+once in place: `Keep me signed in` has the focus, `Sign out everywhere` revokes every session,
+this one included) and Connected apps, moved there from the profile form. Signing out replaces the
+page with the sign-in screen, so no cached read and no Back step shows the old session's record.
 
 - **A destination that is not built has no row** (#58). `Facts` stood in the list disabled, with its
   reason in a tooltip, so that the shape of the application was legible; what it was read as is a
@@ -621,6 +625,21 @@ the tab has a version or a draft: `Your name, contact details and photo come fro
 the job and school rows with their dates from your Career timeline. Every download reads them again,
 so changing them there needs no regenerating. To change a sentence, edit it.`, `Profile` and `Career
 timeline` linking to their screens. Screen 17 and the diff review word it for the one document.
+
+**Write it in Claude, beside every Generate** (#208). Every document that can take a proposal (on
+Home's cards, its own page, and an application's résumé section, including each `Make a tailored …`)
+offers `Write it in Claude`, the way to have Claude write it through the Track Record connector on
+the author's own plan. With a connector to reach (a connected app, or a development build) it is a
+secondary button that opens the prompt to paste (`get_record` → write → `save_render`, or
+`tailor_document` first for a tailored document the application lacks), `Copy the prompt`, and
+`Open Claude Desktop` (`claude://claude.ai/new?q=`). The app's own `Generate`, `Update` and
+`Regenerate` then sit quiet beside it, titled `Uses this app's API credits.` With no connector it
+is a quiet link to Account, titled `Connect Claude to your record first, on Account.`, where
+Connected apps shows the connector address (`<origin>/api/mcp`) and how to add it in claude.ai.
+One line under the cards says what the app's buttons cost: `Generate, Update and Regenerate here
+use this app's API credits. Write it in Claude uses your Claude plan instead.`, or, with nothing
+connected, points to Account. `Read it` on Add a job and Quick capture, and `Explain this`, say the
+same beside them.
 
 **Section 3 — Your record at a glance.** Under the documents (#111), heading `Your record at a
 glance`, sentence `Where you worked, what you hold, and the facts your documents are written from.`,
@@ -2317,9 +2336,9 @@ alone, 600 × 800 as a JPEG; `Cancel` (bare) sends nothing. A framed part under 
 refused before anything is sent, as is a file the browser cannot open; the server's refusal (type,
 3:4, size) shows under the panel in `removed`, and the crop stays.
 
-## The profile form's Connected apps · decision log 2026-11-21
+## Connected apps · decision log 2026-11-21, moved to Account by #215
 
-A panel `Connected apps` under the form, apart from it and shown only once a profile exists:
+A panel `Connected apps` on Account (it stood under the profile form until #215):
 `Apps you allowed to read your record and save drafts to it. Disconnecting one stops it at once;
 connecting again asks you to sign in and allow it.` Each app the author allowed on the consent screen
 is a row: its registered name (`An unnamed app` without one) in `text-strong`, under it in

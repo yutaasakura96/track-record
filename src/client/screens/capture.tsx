@@ -278,7 +278,10 @@ export function CaptureScreen() {
                 </p>
               ) : (
                 <div className="flex flex-wrap items-center gap-8">
-                  <span className="flex-1 text-smaller text-text-muted">Nothing is saved until you save it.</span>
+                  <span className="flex-1 text-smaller text-text-muted">
+                    Nothing is saved until you save it. Read it uses this app&apos;s API credits; in Claude, the Track
+                    Record tools capture it on your own plan.
+                  </span>
                   <Button
                     type="button"
                     variant="bare"

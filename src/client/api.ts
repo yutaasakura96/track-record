@@ -691,6 +691,38 @@ export function pollInterval(
 export const isImportRunning = (status: ImportStatus["status"] | undefined) =>
   status === "queued" || status === "extracting";
 
+/**
+ * Signing out (issue #215), through Better Auth's own endpoints under
+ * `/api/auth/*`: `sign-out` ends this browser's session, `revoke-sessions` every
+ * session the author has, this one included. Sessions are rows, not tokens, so
+ * either takes effect at once (`docs/08` §3).
+ *
+ * Afterwards the page is replaced, not navigated: a full load empties every
+ * cached read, and Back cannot reach a record screen drawn from the session
+ * that just ended.
+ */
+export const afterSignOut = {
+  /** Replaced in the screen tests, where jsdom cannot load a page. */
+  load: (path: string) => window.location.replace(path),
+};
+
+export function useSignOut() {
+  const queryClient = useQueryClient();
+  const leave = () => {
+    queryClient.clear();
+    afterSignOut.load("/");
+  };
+  const here = useMutation({
+    mutationFn: () => api<unknown>("/api/auth/sign-out", { method: "POST", ...json({}) }),
+    onSuccess: leave,
+  });
+  const everywhere = useMutation({
+    mutationFn: () => api<unknown>("/api/auth/revoke-sessions", { method: "POST", ...json({}) }),
+    onSuccess: leave,
+  });
+  return { here, everywhere };
+}
+
 export const useSession = () =>
   useQuery({
     queryKey: keys.session,

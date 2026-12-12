@@ -205,7 +205,8 @@ export function NewApplicationScreen() {
             ) : (
               <div className="flex flex-wrap items-center gap-8">
                 <span className="flex-1 text-smaller text-text-muted">
-                  It is kept with this application and is never a source of facts about you.
+                  It is kept with this application and is never a source of facts about you. Read it uses this
+                  app&apos;s API credits; in Claude, the Track Record tools add the job on your own plan.
                 </span>
                 <Link to="/applications" className={CANCEL}>
                   Cancel

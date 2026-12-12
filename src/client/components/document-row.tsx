@@ -161,6 +161,7 @@ export function Action({
   return (
     <Button
       variant={quiet || row.status === "up_to_date" ? "ghost" : "secondary"}
+      title="Uses this app's API credits."
       onClick={onGenerate}
       disabled={busy}
       disabledReason={busy ? "Generating…" : undefined}

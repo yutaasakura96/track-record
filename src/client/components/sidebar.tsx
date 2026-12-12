@@ -2,7 +2,8 @@
  * Shared chrome — the sidebar (`docs/10-screen-specifications.md`).
  *
  * The footer carries the literal label `Personal record`: the single-user
- * posture, stated in the interface rather than only in the docs.
+ * posture, stated in the interface rather than only in the docs. It is also
+ * the way to Account (#215), named so for a screen reader.
  *
  * The fact-review and diff-review screens REPLACE this with a breadcrumb in the
  * header. They are focused, full-width tasks, not navigation destinations.
@@ -98,13 +99,20 @@ export function Sidebar({ name }: { name: string }) {
       </ul>
 
       <div className="mt-auto p-10 border-t border-border grid gap-10">
-        <div className="flex items-center gap-8">
+        {/* The name opens Account: who is signed in, Sign out, connected apps (#215). */}
+        <Link
+          to="/account"
+          aria-label={`Account${name ? `: ${name}` : ""}`}
+          title="Account: sign out, connected apps"
+          className="flex items-center gap-8 -mx-6 px-6 py-4 rounded-control hover:bg-hover"
+          activeProps={{ "aria-current": "page" }}
+        >
           <span className="size-avatar rounded-full bg-chip shrink-0" aria-hidden />
           <span className="min-w-0">
             <span className="block text-smaller text-text-secondary truncate">{name || "—"}</span>
             <Mono className="block text-text-muted">Personal record</Mono>
           </span>
-        </div>
+        </Link>
         <ThemeControl />
       </div>
     </nav>

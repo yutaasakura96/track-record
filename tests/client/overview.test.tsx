@@ -609,7 +609,13 @@ describe("which document to act on", () => {
     expect(within(item).getByText("12 new facts")).toBeTruthy();
     // One write a card; history and the downloads are quiet beside View, the
     // résumé's PDF and its Word file (issue #109).
-    expect(within(item).getAllByRole("button").map((b) => b.textContent)).toEqual(["Download PDF", "Word", "Update"]);
+    // Write it in Claude before the app's own Update (#208); a test build is a development build.
+    expect(within(item).getAllByRole("button").map((b) => b.textContent)).toEqual([
+      "Download PDF",
+      "Word",
+      "Write it in Claude",
+      "Update",
+    ]);
     expect(within(item).getByRole("link", { name: "History" }).getAttribute("href")).toBe(
       "/renders/english_resume/history",
     );
@@ -1012,7 +1018,8 @@ describe("the sidebar", () => {
     open([row()]);
     await documentRow();
 
-    const nav = screen.getByRole("navigation");
+    // The destinations; the footer's Account link is not one of them (#215).
+    const nav = within(screen.getByRole("navigation")).getByRole("list");
     expect(within(nav).getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Home",
       "Career timeline",

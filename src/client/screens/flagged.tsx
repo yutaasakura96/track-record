@@ -43,7 +43,7 @@ export function FlaggedScreen() {
                 ? "nothing is flagged."
                 : "open one when you want to check it. Nothing here is waiting on you."
             }
-            legend="Explain this asks the AI to say more about one flag. It is the only button here that uses the AI, and only when you press it."
+            legend="Explain this asks the AI to say more about one flag. It is the only button here that uses the AI, and only when you press it; it uses this app's API credits. In Claude, the Track Record tools explain a flag on your own plan."
           >
             Facts are accepted into your record as they are imported. The ones listed here are the
             ones worth checking, and each says why. A flagged fact stays in your record whatever you

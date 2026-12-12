@@ -42,6 +42,7 @@ import {
 import { CONTROL } from "./application-chrome";
 import { GapNotices } from "./gap-notices";
 import { useFlashStore } from "../stores/flash";
+import { claudePrompt, GenerateCostNote, tailorPrompt, WriteInClaude } from "./open-in-claude";
 import { DownloadButton } from "./download-button";
 import { generateFailure } from "./generate-failure";
 import { useWideEnough } from "./too-narrow";
@@ -156,21 +157,43 @@ export function ResumePanel({
   const tailorBlocked = busy || noPosting;
   const tailorReason = busy ? "Working…" : NO_POSTING;
 
+  // Beside each Make button, the same document written by Claude on the author's plan (#208).
+  const inClaude = (kind: TailoredKind) =>
+    noPosting ? null : (
+      <WriteInClaude
+        prompt={tailorPrompt(application.id, application.company, SENDABLE_TITLE[kind])}
+        label={`Write a tailored ${SENDABLE_TITLE[kind]} in Claude`}
+      />
+    );
+
   const makeTailored = (variant: "primary" | "ghost") => (
-    <Button variant={variant} onClick={() => void tailor("english_resume")} disabled={tailorBlocked} disabledReason={tailorReason}>
-      Make a tailored résumé
-    </Button>
+    <span className="inline-flex flex-wrap items-center gap-8">
+      <Button
+        variant={variant}
+        title="Uses this app's API credits."
+        onClick={() => void tailor("english_resume")}
+        disabled={tailorBlocked}
+        disabledReason={tailorReason}
+      >
+        Make a tailored résumé
+      </Button>
+      {inClaude("english_resume")}
+    </span>
   );
 
   const makeTailoredShokumu = (variant: "primary" | "ghost") => (
-    <Button
-      variant={variant}
-      onClick={() => void tailor("shokumu_keirekisho")}
-      disabled={tailorBlocked}
-      disabledReason={tailorReason}
-    >
-      Make a tailored 職務経歴書
-    </Button>
+    <span className="inline-flex flex-wrap items-center gap-8">
+      <Button
+        variant={variant}
+        title="Uses this app's API credits."
+        onClick={() => void tailor("shokumu_keirekisho")}
+        disabled={tailorBlocked}
+        disabledReason={tailorReason}
+      >
+        Make a tailored 職務経歴書
+      </Button>
+      {inClaude("shokumu_keirekisho")}
+    </span>
   );
 
   const rirekishoCard = (
@@ -197,6 +220,7 @@ export function ResumePanel({
         }
         onCancel={documents.length > 0 ? () => setMakingRirekisho(false) : undefined}
       />
+      {wide ? <span>{inClaude("rirekisho")}</span> : null}
       {wide ? null : (
         <p className="text-small text-text-muted">
           Making it opens its review, which needs a wider window. Your notes are kept for then.
@@ -281,6 +305,9 @@ export function ResumePanel({
           {/* Beside Regenerate, once: what regenerating would not change. */}
           {wide && documents.some((document) => document.tailored && document.currentVersionId) ? (
             <FilledFromRecord className="mt-10" />
+          ) : null}
+          {wide && application.canGenerate && documents.some((document) => document.tailored) ? (
+            <GenerateCostNote className="mt-4" />
           ) : null}
         </>
       )}
@@ -437,14 +464,18 @@ function TailoredAction({
   // Not offered rather than disabled: the line under the rows says why.
   if (!canGenerate) return null;
   return (
-    <Button
-      variant={document.currentVersionId ? "ghost" : "secondary"}
-      onClick={onWrite}
-      disabled={busy}
-      disabledReason="Working…"
-    >
-      {document.currentVersionId ? "Regenerate" : "Generate"}
-    </Button>
+    <>
+      <WriteInClaude prompt={claudePrompt(document)} label={`Write ${document.title} in Claude`} />
+      <Button
+        variant={document.currentVersionId ? "ghost" : "secondary"}
+        title="Uses this app's API credits."
+        onClick={onWrite}
+        disabled={busy}
+        disabledReason="Working…"
+      >
+        {document.currentVersionId ? "Regenerate" : "Generate"}
+      </Button>
+    </>
   );
 }
 
