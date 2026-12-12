@@ -6,6 +6,7 @@
     "dev": "vite",
     "dev:worker": "wrangler dev",
     "dev:session": "tsx scripts/dev-session.ts",
+    "verify": "tsx --import ./scripts/demo-seed/binary-modules.mjs scripts/verify.ts",
     "mcp": "tsx scripts/mcp-server.ts",
     "build": "npm run lint && tsc --noEmit && vite build",
     "deploy": "npm run build && wrangler deploy",
